@@ -19,6 +19,11 @@ node tools/sync-from-admin.mjs           # admin 의 커밋된 판(HEAD)을 복�
 node tools/sync-from-admin.mjs --check   # 복사본이 admin 과 같은지 · ?v= 가 맞는지 (CI도 같은 검사, 어긋나면 배포 안 함)
 ```
 
+**자동 동기화**: `.github/workflows/sync.yml`이 30분마다 admin의 GitHub `main`을 받아 위 sync를 돌리고, 바뀐 것이 있으면
+github-actions 봇이 커밋 · push한 뒤 배포(`pages.yml`)를 부른다. 그래서 admin에서 커밋하고 **push까지 해야** 이 사이트에 반영된다.
+바로 반영하려면 Actions의 「Sync from admin」을 손으로 돌린다(`gh workflow run sync.yml -R iseohyun/japanevents`).
+봇 커밋이 원격에 쌓이므로 이 저장소에서 작업하기 전에 `git pull`을 먼저 한다.
+
 ## 규칙
 
 - 화면 · 동작은 SH Standard(WebApp · Plans Common GUI)를 따른다 — admin이 따르는 그대로 복사되므로 여기서 따로 맞추지 않는다.
