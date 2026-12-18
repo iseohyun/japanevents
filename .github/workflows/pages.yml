@@ -19,6 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 손 실행(sync.yml 이 봇 커밋 직후 부름)은 실행이 정해진 순간의 판이 아니라 브랜치 최신 판을 받는다 — 바로 앞 push 를 놓치지 않게
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.sha }}
       - name: 스크립트 문법 검사
         run: for f in $(find js data tools -name '*.js' -o -name '*.mjs'); do node --check "$f" || exit 1; done
       - name: admin 복사본 · 판 번호 검사
