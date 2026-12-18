@@ -1,0 +1,20 @@
+{
+  "repo": "yahotravel/yahotravel-admin",
+  "commit": "896a449b5d764813f4f7e98fd8e09e73b81cb01a",
+  "siteVersion": "20261218v54",
+  "files": {
+    "css/tokens.css": "e46a8ad96929eda2eeb533094d387c900e263e4c0e10f2bef93a132cf9db8cff",
+    "css/app.css": "6ba87eb8af9973906e42c297674b554034aa419e17f578cd9a7212db51ecc8bc",
+    "js/util.js": "7203521187bf2e9867a11ff0ca12c394a7b9d2aa13d71f80b05878706cd087c7",
+    "js/shell.js": "643eebf16d3f21a5c6ad241f7917eec83969c65a1bc7306e46d71307d146fb1f",
+    "js/map.js": "ad93c519f68f2da2a10a00ee8825eb3aaca193c8810f14686239c7ef23fda857",
+    "js/views/overview.js": "58304e042d088e87a322fe91eaf0f743c673be8c5b988047120549400a707883",
+    "js/views/mapview.js": "775efbdbe61b315950264811a9e9bebf3abb7f41633d980b5afa8c9bf693a044",
+    "js/views/calendar.js": "769796bfcbe6b0dd0ca20dcd9ec0eca64e6d1e322bc0c1998aa240dc2cc22abd",
+    "js/views/events.js": "6db8d6964cb401a09e0ce686d87390123a69ffb94664750b4bd85b8f1920375a",
+    "data/events-jp.js": "2c4ba75380ecf336e3a1afc7fcd39ceab7386363def7bfc4d839591cb95725e9",
+    "data/japan.js": "1bc3eb8645e0ac39c242f4eeccc8b132dfdc8cff109815f7bf71c216a3f3efa3",
+    "data/holidays-jp.js": "2e60fb42832a88acf3dad16c8d83cce7ba5f32fa87ff84470db77c3f33e1db43",
+    "data/holidays-kr.js": "f6fb887d24b1b6af52fb708696c7cb50ba702fae752d570d2cdfd9129e952463"
+  }
+}

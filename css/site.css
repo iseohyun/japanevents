@@ -1,0 +1,6 @@
+/* css/site.css — 이 사이트만의 덧칠 (css/tokens.css · css/app.css 는 admin 복사본이라 손대지 않는다)
+ * 설정 창에서 플랜 화면에만 쓰는 줄(일정 재생 · 지금으로 돌아가기 · 상호 표기)과 admin 판 번호 줄을 숨긴다 — 글자 크기 · 테마만 남김 */
+#settings-pop .row:has([data-dwell]),
+#settings-pop .row:has([data-snap]),
+#settings-pop .row:has([data-pl]),
+#settings-pop > .muted:last-child { display: none; }

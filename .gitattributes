@@ -1,0 +1,2 @@
+# 복사본을 admin 과 한 바이트씩 비교하므로(tools/sync-from-admin.mjs --check) 줄바꿈을 LF 로 고정한다
+* text=auto eol=lf
