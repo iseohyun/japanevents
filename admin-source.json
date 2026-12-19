@@ -1,12 +1,12 @@
 {
   "repo": "yahotravel/yahotravel-admin",
-  "commit": "631f88726e988112b175ac7d40fa8462a26bdb74",
-  "siteVersion": "20261219v58",
+  "commit": "9b6f037c70c22742c83e22a90d478091d9e76229",
+  "siteVersion": "20261219v59",
   "files": {
     "css/tokens.css": "d44cca23d47f5328a73229b378e33c507cf8b39a46b9bb07fc146b49747acc33",
     "css/app.css": "17e9ba61ba57dd344548ab0febafd53a6b3eba827fe0b44535c4be53d287ea81",
     "js/util.js": "1b7e85509c3f7c6e992212707c9dd457d53ddf374364ef7eb3e7738e0827ba89",
-    "js/shell.js": "d9ee4a7397858c26cf13d2ce7f0a2eb16ff8fcd8c9d1067c1b06b11b81caab51",
+    "js/shell.js": "a92bbec8df5a545727eac46cda3c0a28564ce83c7fdb2c92e71d7f58dec24524",
     "js/map.js": "ead11ae54ed8eb6595ffa1d65d60da086b21392fcd27e8a7092382a577b72f59",
     "js/views/overview.js": "58304e042d088e87a322fe91eaf0f743c673be8c5b988047120549400a707883",
     "js/views/mapview.js": "3990f7a039b688414c2e95b81499ca01df21052bc3d993ed0f841242a370fc85",
