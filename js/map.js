@@ -267,7 +267,7 @@ window.TripMap = (function () {
     options = options || {};
     const plan = options.plan, T = plan.itinerary, AREAS = T.areas || [];
     const dayColor = d => Shell.dayColor(d, T.dayPalette);
-    const state = { mode: "svg", day: null, car: null, focus: null, legend: !Shell.mq("mapNote").matches, full: false, hand: false };   // hand: 손바닥(끌기 · 휠 · 두 손가락) — 처음엔 멈춤   // 휴대폰은 범례를 처음에 숨김
+    const state = { mode: "svg", day: null, car: null, focus: null, legend: !Shell.mq("phone").matches, full: false, hand: false };   // hand: 손바닥(끌기 · 휠 · 두 손가락) — 처음엔 멈춤   // 휴대폰은 범례를 처음에 숨김
     el.classList.add("map-card");
     el.innerHTML = `
       <div class="map-body">
@@ -312,7 +312,7 @@ window.TripMap = (function () {
         state.focus = null; view.z = 1; view.tx = 0; view.ty = 0; if (options.onReset) options.onReset(); redraw(true);
       }
     });
-    /* 손바닥 잠금 (Plans Common GUI 「지도」 › 리모컨과 손바닥 잠금) — 꺼져 있으면 지도 위에서도 화면이 굴러가고,
+    /* 손바닥 잠금 (Plans 계열 「지도」 › 리모컨과 손바닥 잠금) — 꺼져 있으면 지도 위에서도 화면이 굴러가고,
        켜면 끌기 · 휠 · 두 손가락 · 두 번 눌러 확대를 받는다. 확대 · 축소 · 전체 보기 단추는 꺼져 있어도 된다 */
     function setHand(on) {
       state.hand = on; el.classList.toggle("hand-on", on);

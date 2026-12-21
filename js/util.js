@@ -27,7 +27,6 @@ window.Shell = (function () {
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/>',
-    "log-in": '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
     wallet: '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 9h-6a3 3 0 0 0 0 6h6z"/>',
@@ -72,7 +71,7 @@ window.Shell = (function () {
     catch (e) { return { theme: "system", fontScale: 1 }; }
   }
   function saveSettings(s) { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (e) { /* 저장 실패해도 동작 */ } }
-  /* 공통 설정 값 (Plans Common GUI 「설정」 › 공통 항목) — 고르는 즉시 적용, 이 기기에만 기억
+  /* 공통 설정 값 (Plans 계열 「설정」 › 공통 항목) — 고르는 즉시 적용, 이 기기에만 기억
        mapApp: 위치를 누를 때 여는 지도 앱 · font: 글꼴 · accent: 강조색(기본 = 테마의 글자색) */
   const FONTS = {
     base: "",   // tokens.css 의 기본(IBM Plex)
@@ -106,12 +105,13 @@ window.Shell = (function () {
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncThemeColor);
   applySettings(readSettings());
 
-  /* 폭 기준(px, 그 폭 이하일 때) — css/app.css 의 @media · @container 값과 같은 네 가지뿐이다 (tools/version.mjs --check 가 맞는지 본다)
-     WebApp Common GUI 「한눈에 보기」 › 폭 기준은 한 곳에: 부분의 배치는 창이 아니라 그 부분이 놓인 상자(본문) 폭으로 바꾼다.
-     phone: 휴대폰 한 줄 배치(창 폭) · mapNote: 지도 출처 글 숨김 · 범례 접음(창 폭) ·
-     drawer: 레일 · 패널이 서랍으로(창 폭 — 화면 틀의 기준이라 창 폭 그대로)
+  /* 폭 기준(px, 그 폭 이하일 때) — css 의 @media · @container 값과 같은 이 값들뿐이다 (tools/version.mjs --check 가 맞는지 본다)
+     Common GUI 「화면」 › 세 칸 축: 모바일(phone 이하) · 반쪽(phone 초과 ~ half) · 전체(half 초과). 공유 파일 css/shell.css 도 같은 값을 쓴다.
+     phone: 모바일 — 레일 · 패널이 서랍으로, 한 줄 배치, 지도 출처 글 숨김 · 범례 접음(창 폭)
+     half: 반쪽의 끝 — 이 폭까지는 패널이 본문 위에 덮어 열린다(창 폭)
+     title: 헤더 제목을 숨기는 폭(shell.css)
      side: 본문 상자 폭 — 이보다 넓으면 지도와 목록을 나란히, 좁으면 위아래로(css @container body · Shell.stacked) */
-  const BP = { phone: 560, mapNote: 600, side: 900, drawer: 960 };
+  const BP = { phone: 600, half: 1279, title: 559, side: 900 };
   const mq = name => matchMedia(`(max-width: ${BP[name]}px)`);
 
   /* ---------- 공통 계산 ---------- */
@@ -167,7 +167,7 @@ window.Shell = (function () {
     const name = (p.ja || p.name || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
     return [name, p.addr].filter(Boolean).join(" ") || `${p.lat},${p.lon}`;
   }
-  /* 지도 앱으로 열기 (Plans Common GUI 「지도」 › 지도 앱으로 열기) — 설정 「지도 앱」(기본 네이버)
+  /* 지도 앱으로 열기 (Plans 계열 「지도」 › 지도 앱으로 열기) — 설정 「지도 앱」(기본 네이버)
      좌표가 있으면 좌표와 이름을, 없으면 주소 글을 넘긴다. 네이버는 안드로이드에서 앱(intent, 앱이 없으면 스토어), 그 밖에서는 웹 검색 */
   const MAP_APPS = [["naver", "네이버 지도", "N", "#03c75a"], ["kakao", "카카오맵", "K", "#fee500"], ["google", "구글 지도", "G", "#4285f4"]];
   const mapAppName = () => (MAP_APPS.find(a => a[0] === readSettings().mapApp) || MAP_APPS[0])[1];

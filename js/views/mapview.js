@@ -176,7 +176,7 @@ window.MapView = (function () {
     };
     // svg 좌표(viewBox = 상자 크기)로 바꾼다
     const at = (cx, cy) => { const r = box.querySelector("svg").getBoundingClientRect(); return [cx - r.left, cy - r.top]; };
-    // 손바닥 잠금 (Plans Common GUI 「지도」): 켰을 때만 끌기 · 휠 · 두 손가락 · 두 번 눌러 확대
+    // 손바닥 잠금 (Plans 계열 「지도」): 켰을 때만 끌기 · 휠 · 두 손가락 · 두 번 눌러 확대
     const hand = () => box.classList.contains("hand-on");
     box.addEventListener("wheel", e => { if (!e.target.closest("svg") || !hand()) return; e.preventDefault(); const [x, y] = at(e.clientX, e.clientY); zoomAt(x, y, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
     box.addEventListener("pointerdown", e => { if (!e.target.closest("svg") || !hand()) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); dragged = false; if (ptrs.size === 2) pinch = null; });

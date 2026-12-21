@@ -26,6 +26,6 @@ github-actions 봇이 커밋 · push한 뒤 배포(`pages.yml`)를 부른다. �
 
 ## 규칙
 
-- 화면 · 동작은 SH Standard(WebApp · Plans Common GUI)를 따른다 — admin이 따르는 그대로 복사되므로 여기서 따로 맞추지 않는다.
+- 화면 · 동작은 SH Standard(Common GUI · Plans 계열)를 따른다 — admin이 따르는 그대로 복사되므로 여기서 따로 맞추지 않는다.
 - 커밋은 사용자가 확인하고 요청할 때만, `git push`는 사용자가 명시적으로 말할 때만 한다.
 - 커밋 전에 `node tools/sync-from-admin.mjs --check`와 바뀐 js의 `node --check`를 통과시킨다.

@@ -230,7 +230,7 @@ window.EventsView = (function () {
     };
     paint(el);
     if (selItem) { const x = all().find(e => String(e.id) === selItem); if (x) showEvent(el, x); else { selItem = null; syncUrl(); } }
-    const onNarrow = () => drawYears(el, true);   // 화면 폭이 560px 위아래로 바뀌면 1년 보기를 다시 나눈다
+    const onNarrow = () => drawYears(el, true);   // 화면 폭이 600px 위아래로 바뀌면 1년 보기를 다시 나눈다
     NARROW.addEventListener("change", onNarrow);
     syncSearch();
     return () => { NARROW.removeEventListener("change", onNarrow); const h = hdr(); if (!h) return; h.querySelectorAll(".ev-hd, .ev-pop").forEach(p => p.remove()); h.classList.remove("ev-mode"); };
@@ -411,9 +411,9 @@ window.EventsView = (function () {
     box.dataset.y = by;
     box.innerHTML = [by, by + 1].map(yy => eventGrid(days, yy)).join("");
   }
-  /* 좁은 화면(560px 이하): 한 줄에 53주를 넣으면 칸이 4px 남짓이라 반년씩 두 줄(1~6월 · 7~12월)로 나누고
+  /* 좁은 화면(600px 이하): 한 줄에 53주를 넣으면 칸이 4px 남짓이라 반년씩 두 줄(1~6월 · 7~12월)로 나누고
    * 요일 글자(월 · 수 · 금)를 빼고, 월 글자는 숫자만. 화면 폭이 바뀌면 render의 matchMedia가 다시 그린다 */
-  const NARROW = Shell.mq("phone");   // 560px — 화면 폭 기준은 util.js 의 Shell.BP 한 곳
+  const NARROW = Shell.mq("phone");   // 600px — 화면 폭 기준은 util.js 의 Shell.BP 한 곳
   function eventGrid(days, y) {
     let max = 0, active = 0;
     for (const [k, l] of days) if (k.startsWith(`${y}-`)) { max = Math.max(max, l.length); active++; }

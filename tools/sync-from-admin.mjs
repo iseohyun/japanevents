@@ -25,7 +25,8 @@ const ADMIN = resolve(ROOT, ai >= 0 ? args[ai + 1] : "../yahotravel-admin");
 
 // admin 에서 그대로 가져오는 파일 (경로가 두 저장소에서 같다)
 const COPY = [
-  "css/tokens.css", "css/app.css",
+  "css/tokens.css", "css/shell.css", "css/app-tokens.css", "css/app.css",
+  "css/icon-roles.json", "css/plans-icon-roles.json",
   "js/util.js", "js/shell.js", "js/map.js",
   "js/views/overview.js", "js/views/mapview.js", "js/views/calendar.js", "js/views/events.js",
   "data/events-jp.js", "data/japan.js", "data/holidays-jp.js", "data/holidays-kr.js",

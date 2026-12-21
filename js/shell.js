@@ -11,7 +11,7 @@
  *     — 이 줄과 index.html · share.html 의 ?v= 를 함께 바꾸고, 어긋난 곳이 없는지 검사한다.
  */
 window.AppVersion = "v0.2.0";
-window.SiteVersion = "20261221v61";
+window.SiteVersion = "20261221v63";
 
 Object.assign(window.Shell, (function () {
   const { icon, esc, readSettings, saveSettings, applySettings, mq } = Shell;
@@ -20,7 +20,11 @@ Object.assign(window.Shell, (function () {
   const LOGO_SVG = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="var(--brand-navy)" stroke-width="2.2"/><path d="M 10.2 44 Q 22 38.5 28 23 L 36 23 Q 42 38.5 53.8 44" fill="none" stroke="var(--brand-navy)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M 23.7 31.9 Q 27 34.4 29.4 31.8 Q 32 29.5 34.6 31.8 Q 37 34.4 40.3 31.9" fill="none" stroke="var(--brand-navy)" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/><circle cx="43.5" cy="19.5" r="3.5" fill="none" stroke="var(--brand-accent)" stroke-width="2.2"/><path d="M 21 49.2 Q 32 47.4 43 49.2" fill="none" stroke="var(--brand-accent)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 
   let opts = null, app = null, tabHandler = null, toastTimer = null;
-  const isNarrow = () => mq("drawer").matches;
+  /* 세 칸 축 (Common GUI 「화면」 › 세 칸 축, 틀은 공유 파일 css/shell.css 의 cg- 클래스):
+     모바일(Shell.BP.phone 이하) 레일 · 패널이 한 서랍 · 반쪽 패널은 본문 위에 덮어 열림(처음 닫힘) · 전체(Shell.BP.half 초과) 패널이 본문을 밂(열림을 기억) */
+  const axis = () => (mq("phone").matches ? "mobile" : mq("half").matches ? "half" : "full");
+  const isNarrow = () => axis() === "mobile";
+  let halfPanel = false;   // 반쪽 칸의 패널은 기억하지 않는다 — 칸이 바뀌거나 다시 열면 닫힌 채
 
   /* 긴 글 줄임: 5줄을 넘으면 … 으로 줄이고, 누르면 원문 전체 · 다시 누르면 접기.
      ck(text) 를 class 에 붙인다 — 펼친 글은 기억해 두어 화면을 다시 그려도(30초마다 등) 펼친 채로 */
@@ -42,33 +46,37 @@ Object.assign(window.Shell, (function () {
   function mount(o) {
     opts = o;
     app = document.createElement("div");
-    app.className = "app" + (o.bare ? " bare" : "");
-    let panelOpen = true;
-    try { panelOpen = localStorage.getItem(PANEL_KEY) !== "closed"; } catch (e) { /* 기본 열림 */ }
-    if (!panelOpen) app.classList.add("panel-closed");
+    app.className = "app cg-shell" + (o.bare ? " bare" : "");
+    app.dataset.side = "left";
     app.innerHTML = `
-      ${o.bare ? "" : `<nav class="rail" aria-label="주 메뉴">
+      ${o.bare ? "" : `<aside class="cg-sidebar">
+      <nav class="rail cg-rail" aria-label="주 메뉴">
+        <div class="cg-rail-group">
         <a class="logo" href="#/plans" title="야호트래블 플랜 관리" aria-label="야호트래블 플랜 관리">${LOGO_SVG}</a>
-        ${(o.rail || []).map(r => `<a class="rail-btn" data-rail="${r.id}" href="#/${r.id}" title="${r.label}" aria-label="${r.label}">${icon(r.icon)}<span class="rail-lbl">${r.label}</span></a>`).join("")}
-        ${(o.planRail || []).length ? `<div class="rail-sep" hidden></div>` + o.planRail.map(r => `<a class="rail-btn ${r.cls || ""}" data-prail="${r.id}" href="#/plans" title="${r.label}" aria-label="${r.label}" hidden>${icon(r.icon)}<span class="rail-lbl">${r.label}</span></a>`).join("") : ""}
-        <div class="spacer"></div>
-        ${o.settingsPage ? `<a class="rail-btn" data-rail="settings" href="#/settings" title="설정" aria-label="설정">${icon("gear")}<span class="rail-lbl">설정</span></a>` : ""}
+        ${(o.rail || []).map(r => `<a class="rail-btn cg-rail-btn" data-rail="${r.id}" href="#/${r.id}" title="${r.label}" aria-label="${r.label}">${icon(r.icon)}</a>`).join("")}
+        ${(o.planRail || []).length ? `<div class="rail-sep" hidden></div>` + o.planRail.map(r => `<a class="rail-btn cg-rail-btn ${r.cls || ""}" data-prail="${r.id}" href="#/plans" title="${r.label}" aria-label="${r.label}" hidden>${icon(r.icon)}</a>`).join("") : ""}
+        </div>
+        <div class="cg-rail-group">
+        ${o.settingsPage ? `<a class="rail-btn cg-rail-btn" data-rail="settings" href="#/settings" title="설정" aria-label="설정">${icon("gear")}</a>` : ""}
         <div class="rail-foot"></div>
+        </div>
       </nav>
-      <aside class="panel" aria-label="패널">
-        <div class="panel-head"><span class="panel-title"></span>
-          <button class="icon-btn" data-act="panel" title="패널 닫기" aria-label="패널 닫기">${icon("x")}</button></div>
-        <div class="panel-body"></div>
-        <div class="panel-foot">${window.AppVersion} · ${window.SiteVersion}</div>
-      </aside>`}
-      <div class="main">
-        <header class="header">
+      <section class="panel cg-panel" aria-label="패널">
+        <div class="panel-head cg-panel-head"><span class="panel-title"></span>
+          <button class="icon-btn cg-icon-btn" data-act="panel" title="패널 닫기" aria-label="패널 닫기">${icon("x")}</button></div>
+        <div class="panel-body cg-panel-body"></div>
+        <div class="panel-foot cg-panel-foot">${window.AppVersion} · ${window.SiteVersion}</div>
+      </section>
+      </aside>
+      <div class="cg-backdrop" data-act="drawer-close"></div>`}
+      <div class="main cg-column">
+        <header class="header cg-header">
           <div class="left">
             ${o.bare ? `<span class="brand"><span class="brand-mark">${LOGO_SVG}</span><span>YAHO TRAVEL</span></span>` : `<button class="icon-btn" data-act="menu" title="메뉴" aria-label="메뉴">${icon("menu")}</button>`}
-            <span class="title"></span>
+            <span class="title cg-title"></span>
           </div>
-          <div class="tabs-wrap"><div class="tabs" role="tablist"></div></div>
-          <div class="right">
+          <div class="tabs-wrap cg-header-mid"><div class="tabs" role="tablist"></div></div>
+          <div class="right cg-header-end">
             <span class="hdr-acts"></span>
             <button class="icon-btn" data-act="mapfix" title="지도 고정" aria-label="지도 고정" hidden>${icon("map")}</button>
             <button class="icon-btn" data-act="settings" title="설정" aria-label="설정">${icon("gear")}</button>
@@ -76,12 +84,16 @@ Object.assign(window.Shell, (function () {
           <div class="pop" id="settings-pop"></div>
         </header>
         <div class="pop-scrim" aria-hidden="true"></div>
-        <div class="content"><div class="content-inner" id="view"></div></div>
+        <main class="content cg-main"><div class="content-inner" id="view"></div></main>
       </div>
-      <div class="backdrop" data-act="drawer-close"></div>
       <div class="toast" role="status"></div>
       <div class="modal-bg" id="modal"><div class="modal"></div></div>`;
     document.body.prepend(app);
+    if (!o.bare) {
+      syncPanel();
+      // 칸이 바뀌면 서랍 · 반쪽 패널을 닫고, 패널 상태를 그 칸에 맞춘다
+      ["phone", "half"].forEach(n => mq(n).addEventListener("change", () => { halfPanel = false; app.removeAttribute("data-drawer"); syncPanel(); }));
+    }
     if (o.railFoot) app.querySelector(".rail-foot").innerHTML = installBtn() + o.railFoot();
     refreshActs(); window.addEventListener("hashchange", refreshActs);   // 고정 표시는 주소마다 다르다
 
@@ -89,18 +101,19 @@ Object.assign(window.Shell, (function () {
       const a = e.target.closest("[data-act]");
       if (a) {
         const act = a.dataset.act;
-        if (act === "menu") { if (isNarrow()) app.classList.add("drawer"); else togglePanel(); }
-        else if (act === "panel") { if (isNarrow()) app.classList.remove("drawer"); else togglePanel(); }
-        else if (act === "drawer-close") app.classList.remove("drawer");
+        if (act === "menu") { if (isNarrow()) app.dataset.drawer = "open"; else togglePanel(); }
+        else if (act === "panel") { if (isNarrow()) app.removeAttribute("data-drawer"); else togglePanel(); }
+        else if (act === "drawer-close") app.removeAttribute("data-drawer");
         else if (act === "settings") toggleSettings();
         else if (act === "mapfix") { const s = readSettings(); s.mapFixed = !s.mapFixed; saveSettings(s); applyMapFix(); Shell.toast(s.mapFixed ? "지도 고정 — 일정만 아래 상자 안에서 넘깁니다" : "지도 고정 해제 — 화면을 밀면 지도가 위로 올라갑니다"); }
         return;
       }
       // 패널 · 레일 안의 링크를 누르면 휴대폰 서랍은 닫는다
-      if (e.target.closest(".panel a, .panel .nav-item, .rail a")) app.classList.remove("drawer");
+      // 반쪽 칸의 덮는 패널도 고르면 닫는다
+      if (e.target.closest(".panel a, .panel .nav-item, .rail a")) { app.removeAttribute("data-drawer"); if (axis() === "half" && halfPanel) { halfPanel = false; syncPanel(); } }
     });
     document.addEventListener("keydown", e => {
-      if (e.key === "Escape") { closeModal(); closeSettings(); app.classList.remove("drawer"); }
+      if (e.key === "Escape") { closeModal(); closeSettings(); app.removeAttribute("data-drawer"); if (halfPanel) { halfPanel = false; syncPanel(); } }
     });
     document.addEventListener("click", e => {
       const pop = document.getElementById("settings-pop");
@@ -158,14 +171,14 @@ Object.assign(window.Shell, (function () {
 
   function refreshRailFoot() { if (opts && opts.railFoot && app.querySelector(".rail-foot")) app.querySelector(".rail-foot").innerHTML = installBtn() + opts.railFoot(); }
 
-  /* 앱 설치 단추 (Plans Common GUI 「설치와 기기 사본」) — 레일 맨 아래. 설치해서 연 창(standalone)에서는 숨긴다.
+  /* 앱 설치 단추 (Plans 계열 「설치와 기기 사본」) — 레일 맨 아래. 설치해서 연 창(standalone)에서는 숨긴다.
      크롬 · 엣지 · 안드로이드: beforeinstallprompt 를 받아 두었다가 누르면 설치 창. iOS 사파리: 「공유 → 홈 화면에 추가」 안내 */
   let installEvt = null;
   const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const isIos = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   function installBtn() {
     if (standalone() || !(installEvt || isIos())) return "";
-    return `<button class="rail-btn" data-shell="install" title="앱 설치" aria-label="앱 설치">${icon("download")}<span class="rail-lbl">설치</span></button>`;
+    return `<button class="rail-btn cg-rail-btn" data-shell="install" title="앱 설치" aria-label="앱 설치">${icon("download")}</button>`;
   }
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; refreshRailFoot(); });
   addEventListener("appinstalled", () => { installEvt = null; refreshRailFoot(); toast("설치했습니다 — 홈 화면에서 여세요"); });
@@ -178,7 +191,7 @@ Object.assign(window.Shell, (function () {
       <div class="row-actions" style="justify-content:center;margin-top:14px"><button class="btn" onclick="Shell.closeModal()">닫기</button></div></div>`, true);
   });
   // 화면을 옮길 때마다 레일 주소를 기본(#/<id>)으로 되돌린다. 지도처럼 플랜을 보는 화면은 setRailHref로 그 플랜 주소를 건다
-  function setRail(id) { app.querySelectorAll("[data-rail]").forEach(b => { b.classList.toggle("on", b.dataset.rail === id); b.setAttribute("href", "#/" + b.dataset.rail); }); }
+  function setRail(id) { app.querySelectorAll("[data-rail]").forEach(b => { b.classList.toggle("on", b.dataset.rail === id); b.setAttribute("aria-pressed", String(b.dataset.rail === id)); b.setAttribute("href", "#/" + b.dataset.rail); }); }
   /* 플랜 안에서만 보이는 레일 칸(일정 · 관리자 · 고객정보 · 고객 · 홍보 · 긴급 — app.js 가 planRail 로 넘긴다).
      planId 가 없으면 모두 숨긴다. ids: 이 역할이 볼 수 있는 칸, cur: 지금 칸(강조) */
   function setPlanRail(planId, ids, cur) {
@@ -187,6 +200,7 @@ Object.assign(window.Shell, (function () {
       const show = !!planId && ids.includes(b.dataset.prail);
       b.hidden = !show; any = any || show;
       b.classList.toggle("on", show && b.dataset.prail === cur);
+      b.setAttribute("aria-pressed", String(show && b.dataset.prail === cur));
       if (show) b.setAttribute("href", `#/plans/${planId}/${b.dataset.prail}`);
     });
     const sep = app.querySelector(".rail-sep"); if (sep) sep.hidden = !any;
@@ -222,9 +236,16 @@ Object.assign(window.Shell, (function () {
     if (on) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   }
 
+  // 전체 칸은 기억한 열림(기본 열림), 반쪽 칸은 halfPanel, 모바일은 서랍 안이라 늘 열림
+  const fullPanel = () => { try { return localStorage.getItem(PANEL_KEY) !== "closed"; } catch (e) { return true; } };
+  function syncPanel() {
+    const a = axis(), open = a === "mobile" ? true : a === "half" ? halfPanel : fullPanel();
+    if (open) app.dataset.panel = "open"; else app.removeAttribute("data-panel");
+  }
   function togglePanel() {
-    app.classList.toggle("panel-closed");
-    try { localStorage.setItem(PANEL_KEY, app.classList.contains("panel-closed") ? "closed" : "open"); } catch (e) { /* 무시 */ }
+    if (axis() === "half") halfPanel = !halfPanel;
+    else { try { localStorage.setItem(PANEL_KEY, fullPanel() ? "closed" : "open"); } catch (e) { /* 무시 */ } }
+    syncPanel();
   }
 
   /* 설정 화면 구성
@@ -284,7 +305,7 @@ Object.assign(window.Shell, (function () {
       }
     });
   }
-  /* 설정 (Plans Common GUI 「설정」) — 둘로 나눈다
+  /* 설정 (Plans 계열 「설정」) — 둘로 나눈다
    *  · 현재 화면 설정 판(헤더 톱니): 1행 추가 기능 아이콘(휴대폰) → 「이 화면」 → 테마 디스크 → 「설정 페이지로 →」
    *    헤더 바로 아래에서 0.25초에 내려오고, 판 밖은 흐리게(blur 6px) 덮는다 — 헤더는 흐리게 하지 않는다
    *  · 설정 페이지(#/settings, 레일 톱니): 공통 항목(테마 · 지도 앱 · 글자 크기 · 글꼴 · 강조색) → 앱 고유 항목
@@ -377,7 +398,7 @@ Object.assign(window.Shell, (function () {
     window.dispatchEvent(new Event("resize"));
   }
 
-  /* 아래 서랍 (Plans Common GUI 「서랍」 › 아래 서랍) — document.body 에 붙는다(portal). 하나만 열린다.
+  /* 아래 서랍 (Plans 계열 「서랍」 › 아래 서랍) — document.body 에 붙는다(portal). 하나만 열린다.
    *  처음 높이(peek) = 주요 칸(main) 아래 20px까지. 손잡이 · 머리를 위로 반 넘게 끌면 자세히(전체), 자세히에서 내리면 peek,
    *  peek 에서 90px 넘게 더 내리면 닫힌다. 바깥(--scrim)을 누르거나 Esc 로도 닫는다. 끄는 동안 글은 선택되지 않는다.
    *  o: { title, main: 주요 칸 html, more: 자세히 html, wire(box), onClose } → { el, close } */
@@ -438,7 +459,7 @@ Object.assign(window.Shell, (function () {
   }
   const closeSheet = () => { if (curSheet) curSheet.close(); };
 
-  /* 공유 서랍 (Plans Common GUI 「서랍」 › 공유 서랍) — 헤더 · 설정 판의 공유 아이콘
+  /* 공유 서랍 (Plans 계열 「서랍」 › 공유 서랍) — 헤더 · 설정 판의 공유 아이콘
    *  1 지금 주소 · (고객 공유 화면 주소) · 2 주소 복사 · 3 다른 앱으로 공유(되는 브라우저만) · 4 공유 범위 안내
    *  화면이 setShareInfo({ note, extra: [{ label, url }] }) 로 안내 · 덧붙일 주소를 넘긴다(화면을 옮기면 app.js 가 비운다) */
   let shareInfo = null;
