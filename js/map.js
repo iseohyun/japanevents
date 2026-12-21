@@ -211,9 +211,13 @@ window.TripMap = (function () {
       .catch(() => { if (tileIndex === p) tileIndex = null; indexFailAt = Date.now(); return NO_INDEX; });
     return p;
   }
+  // 도로 칸은 일본 안에만 있다. 축소에 하한이 없어 화면 범위가 지구보다 넓어질 수 있으므로, 칸을 세는 범위를 일본 둘레로 묶는다
+  //   (안 묶으면 많이 축소했을 때 다시 그릴 때마다 수십만 칸을 센다)
+  const TILE_AREA = { s: 20, n: 46, w: 122, e: 154 };
   function tileKeys(bb, ix) {
     const t = ix.tile || 1, ks = [];
-    for (let y = Math.floor(bb.s / t) * t; y < bb.n; y += t) for (let x = Math.floor(bb.w / t) * t; x < bb.e; x += t) ks.push(`${y}_${x}`);
+    const s = Math.max(bb.s, TILE_AREA.s), n = Math.min(bb.n, TILE_AREA.n), w = Math.max(bb.w, TILE_AREA.w), e = Math.min(bb.e, TILE_AREA.e);
+    for (let y = Math.floor(s / t) * t; y < n; y += t) for (let x = Math.floor(w / t) * t; x < e; x += t) ks.push(`${y}_${x}`);
     return ks;
   }
   // 범위 bb({w,e,s,n})의 칸을 받는다. 새로 받은 칸이 하나라도 있을 때만 true — 부른 쪽은 그때만 다시 그린다.
@@ -319,7 +323,7 @@ window.TripMap = (function () {
     function zoomEnds() {
       const zi = el.querySelector('[data-m="zin"]'), zo = el.querySelector('[data-m="zout"]');
       if (state.mode === "api" && leaflet) { zi.disabled = leaflet.getZoom() >= leaflet.getMaxZoom(); zo.disabled = leaflet.getZoom() <= leaflet.getMinZoom(); }
-      else { zi.disabled = view.z >= 40; zo.disabled = view.z <= 1; }
+      else { zi.disabled = view.z >= 40; zo.disabled = view.z <= Z_MIN; }
     }
     // 문서에 거는 단축키 · 크기 지켜보기는 destroy() 에서 거둔다 (안 거두면 지도를 열 때마다 하나씩 쌓인다)
     const onKey = e => { if (e.key === "Escape" && state.full) el.querySelector('[data-m="full"]').click(); };
@@ -336,10 +340,11 @@ window.TripMap = (function () {
       if (g) { const k = view.z / drawn.z; g.setAttribute("transform", `translate(${view.tx - drawn.tx * k},${view.ty - drawn.ty * k}) scale(${k})`); }
       clearTimeout(settle); settle = setTimeout(drawSvg, 140);
     };
+    // 축소는 사실상 제한 없음(처음 크기의 1/100까지 — 0 에 닿으면 배율 나누기가 깨지므로 아주 작은 바닥만 둔다)
+    const Z_MIN = 0.01;
     function zoomAt(px, py, f) {
-      const z = Math.min(40, Math.max(1, view.z * f)); f = z / view.z;
+      const z = Math.min(40, Math.max(Z_MIN, view.z * f)); f = z / view.z;
       view.tx = px - (px - view.tx) * f; view.ty = py - (py - view.ty) * f; view.z = z;
-      if (z === 1) { view.tx = 0; view.ty = 0; }
       redrawSoon(); zoomEnds();
     }
     svg.addEventListener("wheel", e => {

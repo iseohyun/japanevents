@@ -157,7 +157,8 @@ window.MapView = (function () {
 
   /* 확대 지도 끌기 · 확대 (일정 지도 TripMap.create와 같은 방식): 손을 움직이는 동안은 그려 둔 그림을 transform으로만 옮기고,
    * 멈추면 0.14초 뒤 한 번 새로 그린다(선 굵기 · 글자 크기는 그대로, 새로 보이는 도로 칸은 그때 받는다) */
-  const ZOOM_DETAIL = 2.5, ZOOM_MAX = 30;
+  // 축소는 사실상 제한 없음(처음 크기의 1/100까지 — 0 에 닿으면 배율 나누기가 깨지므로 아주 작은 바닥만 둔다)
+  const ZOOM_DETAIL = 2.5, ZOOM_MAX = 30, ZOOM_MIN = 0.01;
   function bindZoomPan(box) {
     if (box._zpBound) return; box._zpBound = true;
     let settle = 0, dragged = false, pinch = null;
@@ -169,9 +170,8 @@ window.MapView = (function () {
       clearTimeout(settle); settle = setTimeout(() => box._redraw && box._redraw(), 140);
     };
     const zoomAt = (px, py, f) => {
-      const v = box._v, k = Math.min(ZOOM_MAX, Math.max(1, v.k * f)); f = k / v.k;
+      const v = box._v, k = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, v.k * f)); f = k / v.k;
       v.tx = px - (px - v.tx) * f; v.ty = py - (py - v.ty) * f; v.k = k;
-      if (k === 1) { v.tx = 0; v.ty = 0; }
       soon();
     };
     // svg 좌표(viewBox = 상자 크기)로 바꾼다
