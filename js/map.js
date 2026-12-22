@@ -267,64 +267,165 @@ window.TripMap = (function () {
     options = options || {};
     const plan = options.plan, T = plan.itinerary, AREAS = T.areas || [];
     const dayColor = d => Shell.dayColor(d, T.dayPalette);
-    const state = { mode: "svg", day: null, car: null, focus: null, legend: !Shell.mq("phone").matches, full: false, hand: false };   // hand: 손바닥(끌기 · 휠 · 두 손가락) — 처음엔 멈춤   // 휴대폰은 범례를 처음에 숨김
-    el.classList.add("map-card");
+    const isTouch = matchMedia("(pointer: coarse)").matches || Shell.mq("phone").matches;
+    const initSet = Shell.readSettings ? Shell.readSettings() : {};
+    const state = {
+      mode: "svg", day: null, car: null, focus: null,
+      legend: !Shell.mq("phone").matches, full: false,
+      locked: isTouch, roads: initSet.mapRoads != null ? initSet.mapRoads : 1
+    };
+    el.classList.add("map-card", "cg-map-card");
     el.innerHTML = `
-      <div class="map-body">
-        <svg class="map" role="img" aria-label="일정 지도"></svg>
-        <div class="leaflet-host" hidden></div>
+      <div class="map-body cg-map-body">
+        <svg class="map cg-map-svg${state.locked ? " is-still" : ""}" role="img" aria-label="일정 지도"></svg>
+        <div class="leaflet-host cg-map-api${state.locked ? " is-locked" : ""}" hidden></div>
         <div class="map-src">出典：国土数値情報（行政区域データ）国土交通省 · 加工</div>
-        <div class="map-ctrl" role="toolbar" aria-label="지도 리모컨">
-          <button class="icon-btn" data-m="hand" title="손바닥 — 켜야 지도를 끌고 확대합니다" aria-label="손바닥" aria-pressed="false">${Shell.icon("hand")}</button>
-          <button class="icon-btn map-zbtn" data-m="zin" title="확대" aria-label="확대">${Shell.icon("plus")}</button>
-          <button class="icon-btn map-zbtn" data-m="zout" title="축소" aria-label="축소">${Shell.icon("minus")}</button>
-          <button class="icon-btn" data-m="reset" title="전체 보기" aria-label="전체 보기">${Shell.icon("rotate-ccw")}</button>
-          <span class="map-ctrl-sep" aria-hidden="true"></span>
-          <button class="icon-btn${state.legend ? "" : " on"}" data-m="legend" title="범례" aria-label="범례">${Shell.icon("info")}</button>
-          <button class="icon-btn" data-m="api" title="지도 바꾸기 (행정경계 ↔ 거리 지도)" aria-label="지도 바꾸기">${Shell.icon("layers")}</button>
-          <button class="icon-btn" data-m="full" title="크게 보기" aria-label="크게 보기">${Shell.icon("maximize")}</button>
+        <div class="map-ctrl cg-map-controls" role="toolbar" aria-label="지도 리모컨">
+          <button type="button" class="icon-btn cg-map-ctl${state.locked ? " is-on" : ""}" data-m="lock" title="${state.locked ? "지도 잠금 (누르면 해제)" : "지도 열림 (누르면 잠금)"}" aria-label="지도 잠금" aria-pressed="${state.locked}">${Shell.icon(state.locked ? "lock" : "unlock")}</button>
+          <button type="button" class="icon-btn cg-map-ctl" data-m="full" title="크게 보기" aria-label="크게 보기" aria-pressed="false">${Shell.icon("maximize")}</button>
+          <span class="map-ctrl-sep cg-map-ctl-sep" aria-hidden="true"></span>
+          <button type="button" class="icon-btn cg-map-ctl" data-m="reset" title="초기화 (전체 보기)" aria-label="초기화">${Shell.icon("rotate-ccw")}</button>
+          <button type="button" class="icon-btn cg-map-ctl" data-m="api" title="레이어 전환 (행정구역도 ↔ 거리 지도)" aria-label="레이어 전환" aria-pressed="false">${Shell.icon("layers")}</button>
+          <button type="button" class="icon-btn cg-map-ctl" data-m="cfg" title="지도 설정 (도로 · 범례)" aria-label="지도 설정" aria-pressed="false">${Shell.icon("gear")}</button>
         </div>
-        <div class="map-tip"></div>
-        <div class="map-legend"${state.legend ? "" : " hidden"}>${T.dateLabels.map((l, i) => `<div><i style="background:${dayColor(i + 1).mid}"></i>${i + 1}일차 ${Shell.esc(l)}</div>`).join("")}
-          <div><i style="background:var(--fg);height:10px;width:10px;border-radius:50%"></i>현재 위치</div></div>
+        <div class="cg-map-pop" data-map-pop hidden>
+          <div class="cg-map-pop-group">
+            <span class="cg-map-pop-title">도로 표시</span>
+            <div class="cg-map-pop-seg">
+              ${[0, 1, 2].map(v => `<button type="button" class="cg-map-pop-circle" data-road="${v}" aria-pressed="${state.roads === v}" title="${v === 0 ? "도로 숨김" : v === 1 ? "고속 · 국도" : "모든 도로"}">${v}</button>`).join("")}
+            </div>
+          </div>
+          <label class="cg-map-pop-chk"><input type="checkbox" data-leg-chk ${state.legend ? "checked" : ""}> 범례 표시</label>
+        </div>
+        <div class="map-tip cg-map-tip" style="display:none"></div>
+        <div class="map-legend cg-map-legend"${state.legend ? "" : " hidden"}>${T.dateLabels.map((l, i) => `<button type="button" class="cg-map-legend-row map-leg-btn" data-leg-day="${i + 1}"><i class="cg-map-swatch" style="background:${dayColor(i + 1).mid}"></i><span>${i + 1}일차 ${Shell.esc(l)}</span></button>`).join("")}
+          <div class="cg-map-legend-row"><i class="cg-map-swatch" style="background:var(--fg);height:10px;width:10px;border-radius:50%"></i><span>현재 위치</span></div></div>
+        <div class="cg-map-toast-slot" data-lock-slot hidden>
+          <div class="cg-map-toast"><span>지도가 잠겨 있습니다</span><button type="button" class="cg-map-toast-btn" data-unlock-now>잠금 해제</button></div>
+        </div>
       </div>`;
     const svg = el.querySelector("svg.map");
     const tip = el.querySelector(".map-tip");
     const host = el.querySelector(".leaflet-host");
-    let leaflet = null, lLayers = null, gone = false, landMiss = false;   // landMiss: 도도부현 외곽선(data/japan.js)을 못 받았다
+    const pop = el.querySelector("[data-map-pop]");
+    const lockSlot = el.querySelector("[data-lock-slot]");
+    let leaflet = null, lLayers = null, gone = false, landMiss = false, lockToastTimer = 0;
+
+    function showLockToast() {
+      lockSlot.hidden = false;
+      clearTimeout(lockToastTimer);
+      lockToastTimer = setTimeout(() => { lockSlot.hidden = true; }, 2800);
+    }
+    el.querySelector("[data-unlock-now]").onclick = () => { lockSlot.hidden = true; setLocked(false); };
+    function setLocked(on) {
+      state.locked = !!on;
+      el.classList.toggle("hand-on", !state.locked);
+      svg.classList.toggle("is-still", state.locked);
+      host.classList.toggle("is-locked", state.locked);
+      const lb = el.querySelector('[data-m="lock"]');
+      lb.innerHTML = Shell.icon(state.locked ? "lock" : "unlock");
+      lb.classList.toggle("is-on", state.locked);
+      lb.setAttribute("aria-pressed", String(state.locked));
+      lb.title = state.locked ? "지도 잠금 (누르면 해제)" : "지도 열림 (누르면 잠금)";
+      if (!state.locked) lockSlot.hidden = true;
+      if (leaflet) ["dragging", "scrollWheelZoom", "touchZoom", "doubleClickZoom"].forEach(k => leaflet[k] && leaflet[k][state.locked ? "disable" : "enable"]());
+    }
+    setLocked(state.locked);
+
+    // SVG ↔ Leaflet 위치 · 축척 양방향 동기화 (Common GUI map-layer-view-sync)
+    function svgCenterScale() {
+      const W = svg.clientWidth || 800, H = svg.clientHeight || 550;
+      const P = projector(W, H), c = P.inv(W / 2, H / 2);
+      const a = P(c.lat, c.lon), b = P(c.lat + 0.5, c.lon);
+      const pxPerLat = Math.abs(a[1] - b[1]) * 2;
+      const cos = Math.max(0.15, Math.cos(c.lat * Math.PI / 180));
+      const zoom = Math.log2(Math.max(1, pxPerLat * 360 * cos / 256));
+      return { lat: c.lat, lon: c.lon, zoom: Math.max(2, Math.min(18, zoom)), pxPerLat };
+    }
+    function applyLeafletToSvg() {
+      if (!leaflet) return;
+      const W = svg.clientWidth || 800, H = svg.clientHeight || 550;
+      const c = leaflet.getCenter(), z = leaflet.getZoom();
+      const cos = Math.max(0.15, Math.cos(c.lat * Math.PI / 180));
+      const targetPxPerLat = (256 * Math.pow(2, z)) / (360 * cos);
+      const P0 = proj(T.bbox, fitBox(W, H));
+      const pA = P0(c.lng, c.lat), pB = P0(c.lng, c.lat + 0.5);
+      const basePxPerLat = Math.abs(pA[1] - pB[1]) * 2;
+      if (basePxPerLat > 0) {
+        view.z = Math.min(40, Math.max(Z_MIN, targetPxPerLat / basePxPerLat));
+        view.tx = W / 2 - pA[0] * view.z;
+        view.ty = H / 2 - pA[1] * view.z;
+      }
+    }
 
     el.querySelector(".map-ctrl").addEventListener("click", e => {
       const b = e.target.closest("[data-m]"); if (!b) return;
       const m = b.dataset.m;
-      if (m === "hand") { setHand(!state.hand); return; }
+      if (m === "lock") { setLocked(!state.locked); return; }
+      if (m === "cfg") {
+        const open = pop.hidden;
+        pop.hidden = !open;
+        b.setAttribute("aria-pressed", String(open));
+        return;
+      }
+      pop.hidden = true;
+      el.querySelector('[data-m="cfg"]').setAttribute("aria-pressed", "false");
       if (m === "full") {
-        state.full = !state.full; el.classList.toggle("full", state.full);
-        b.innerHTML = Shell.icon(state.full ? "minimize" : "maximize"); b.classList.toggle("on", state.full);
+        state.full = !state.full;
+        el.classList.toggle("full", state.full);
+        el.classList.toggle("is-fullscreen", state.full);
+        b.innerHTML = Shell.icon(state.full ? "minimize" : "maximize");
+        b.setAttribute("aria-pressed", String(state.full));
         redraw();
       } else if (m === "api") {
-        state.mode = state.mode === "svg" ? "api" : "svg"; b.classList.toggle("on", state.mode === "api"); redraw();
-      } else if (m === "legend") {
-        state.legend = !state.legend; el.querySelector(".map-legend").hidden = !state.legend; b.classList.toggle("on", !state.legend);
-      } else if (m === "zin" || m === "zout") {
-        if (state.mode === "api" && leaflet) { m === "zin" ? leaflet.zoomIn() : leaflet.zoomOut(); return; }
-        const r = svg.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, m === "zin" ? 1.6 : 1 / 1.6);
+        if (state.mode === "svg") {
+          const sync = svgCenterScale();
+          state.mode = "api";
+          b.setAttribute("aria-pressed", "true");
+          redraw(false, sync);
+        } else {
+          applyLeafletToSvg();
+          state.mode = "svg";
+          b.setAttribute("aria-pressed", "false");
+          redraw(false);
+        }
       } else if (m === "reset") {
-        state.focus = null; view.z = 1; view.tx = 0; view.ty = 0; if (options.onReset) options.onReset(); redraw(true);
+        state.focus = null; state.day = null; view.z = 1; view.tx = 0; view.ty = 0;
+        if (options.onReset) options.onReset();
+        redraw(true);
       }
     });
-    /* 손바닥 잠금 (Plans 계열 「지도」 › 리모컨과 손바닥 잠금) — 꺼져 있으면 지도 위에서도 화면이 굴러가고,
-       켜면 끌기 · 휠 · 두 손가락 · 두 번 눌러 확대를 받는다. 확대 · 축소 · 전체 보기 단추는 꺼져 있어도 된다 */
-    function setHand(on) {
-      state.hand = on; el.classList.toggle("hand-on", on);
-      const hb = el.querySelector('[data-m="hand"]'); hb.classList.toggle("on", on); hb.setAttribute("aria-pressed", on);
-      if (leaflet) ["dragging", "scrollWheelZoom", "touchZoom", "doubleClickZoom"].forEach(k => leaflet[k] && leaflet[k][on ? "enable" : "disable"]());
-    }
-    // 끝까지 확대 · 축소했으면 그 단추를 흐리게
-    function zoomEnds() {
-      const zi = el.querySelector('[data-m="zin"]'), zo = el.querySelector('[data-m="zout"]');
-      if (state.mode === "api" && leaflet) { zi.disabled = leaflet.getZoom() >= leaflet.getMaxZoom(); zo.disabled = leaflet.getZoom() <= leaflet.getMinZoom(); }
-      else { zi.disabled = view.z >= 40; zo.disabled = view.z <= Z_MIN; }
-    }
+    pop.addEventListener("click", e => {
+      const rb = e.target.closest("[data-road]");
+      if (rb) {
+        state.roads = +rb.dataset.road;
+        pop.querySelectorAll("[data-road]").forEach(x => x.setAttribute("aria-pressed", String(+x.dataset.road === state.roads)));
+        const s = Shell.readSettings(); s.mapRoads = state.roads; Shell.saveSettings(s);
+        if (state.mode === "svg") drawSvg();
+      }
+    });
+    pop.querySelector("[data-leg-chk]").onchange = e => {
+      state.legend = e.target.checked;
+      el.querySelector(".map-legend").hidden = !state.legend;
+    };
+    // 범례 일차 클릭 강조 토글 (Common GUI map-day-legend)
+    el.querySelector(".map-legend").addEventListener("click", e => {
+      const lb = e.target.closest("[data-leg-day]"); if (!lb) return;
+      const d = +lb.dataset.legDay;
+      state.day = state.day === d ? null : d;
+      el.querySelectorAll("[data-leg-day]").forEach(x => x.classList.toggle("on", state.day === +x.dataset.legDay));
+      redraw(false);
+    });
+    const onSettingsChange = () => {
+      if (gone) return;
+      const rs = Shell.readSettings ? Shell.readSettings().mapRoads : null;
+      if (rs != null && rs !== state.roads) {
+        state.roads = rs;
+        pop.querySelectorAll("[data-road]").forEach(x => x.setAttribute("aria-pressed", String(+x.dataset.road === state.roads)));
+      }
+      if (state.mode === "svg") drawSvg();
+    };
+    window.addEventListener("yaho:settings", onSettingsChange);
     // 문서에 거는 단축키 · 크기 지켜보기는 destroy() 에서 거둔다 (안 거두면 지도를 열 때마다 하나씩 쌓인다)
     const onKey = e => { if (e.key === "Escape" && state.full) el.querySelector('[data-m="full"]').click(); };
     document.addEventListener("keydown", onKey);
@@ -345,17 +446,25 @@ window.TripMap = (function () {
     function zoomAt(px, py, f) {
       const z = Math.min(40, Math.max(Z_MIN, view.z * f)); f = z / view.z;
       view.tx = px - (px - view.tx) * f; view.ty = py - (py - view.ty) * f; view.z = z;
-      redrawSoon(); zoomEnds();
+      redrawSoon();
     }
     svg.addEventListener("wheel", e => {
-      if (state.mode !== "svg" || !state.hand) return;
+      if (state.mode !== "svg") return;
+      if (state.locked) { showLockToast(); return; }
       e.preventDefault(); const r = svg.getBoundingClientRect();
       zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
     }, { passive: false });
-    const ptrs = new Map(); let pinch = null;
-    svg.addEventListener("dblclick", e => { if (state.mode !== "svg" || !state.hand) return; const r = svg.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, 1.8); });
-    svg.addEventListener("pointerdown", e => { if (!state.hand) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); dragged = false; if (ptrs.size === 2) pinch = null; });
+    const ptrs = new Map(); let pinch = null, lockedDrag = null;
+    svg.addEventListener("dblclick", e => { if (state.mode !== "svg") return; if (state.locked) { showLockToast(); return; } const r = svg.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, 1.8); });
+    svg.addEventListener("pointerdown", e => {
+      if (state.locked) { lockedDrag = { x: e.clientX, y: e.clientY }; return; }
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); dragged = false; if (ptrs.size === 2) pinch = null;
+    });
     svg.addEventListener("pointermove", e => {
+      if (state.locked) {
+        if (lockedDrag && Math.hypot(e.clientX - lockedDrag.x, e.clientY - lockedDrag.y) > 12) { showLockToast(); lockedDrag = null; }
+        return;
+      }
       const p = ptrs.get(e.pointerId); if (!p) return;
       if (ptrs.size === 1) {
         const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -369,7 +478,7 @@ window.TripMap = (function () {
         pinch = d; dragged = true;
       }
     });
-    const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
+    const up = e => { lockedDrag = null; ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
     svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
     svg.addEventListener("click", e => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);
 
@@ -403,13 +512,16 @@ window.TripMap = (function () {
       const lbl = (lat, lon, t, cls) => { const [x, y] = P(lat, lon); return `<text class="map-label ${cls || "small"}" x="${x}" y="${y}" text-anchor="middle">${Shell.esc(t)}</text>`; };
       (T.mapLabels || []).forEach(([la, lo, t]) => { out += lbl(la, lo, t, "small"); });
 
-      // 큰길 (고속 · 국도 · 주요지방도) — 굵은 길이 위로 오게 p → t → m 순서
-      // 보이는 범위(+반 화면 여유)의 칸 자료. 아직 없는 칸은 받아 와서 다시 그린다. 2배 이상 확대하면 주요지방도까지
-      const vb = viewRange(P, W, H);
-      const detail = view.z >= DETAIL_ZOOM;
-      const rl = linesIn(vb, "main").concat(detail ? linesIn(vb, "detail") : []);
-      out += roadPaths(rl, PL, W, H, detail ? ALL_ROADS : MAIN_ROADS);
-      Promise.all([loadTiles(vb, "main"), detail ? loadTiles(vb, "detail") : false]).then(([a, b]) => { if ((a || b) && el.isConnected && state.mode === "svg") redrawSoon(); });
+      // 큰길 (고속 · 국도 · 주요지방도) — 위도 1°당 260px 미만 축소 시 도로 렌더링·요청 모두 중단 (Common GUI map-dynamic-roads-threshold)
+      const cPos = P.inv(W / 2, H / 2), p1 = P(cPos.lat, cPos.lon), p2 = P(cPos.lat + 0.5, cPos.lon);
+      const pxPerLat = Math.abs(p1[1] - p2[1]) * 2;
+      if (state.roads > 0 && pxPerLat >= 260) {
+        const vb = viewRange(P, W, H);
+        const detail = state.roads >= 2 && view.z >= DETAIL_ZOOM;
+        const rl = linesIn(vb, "main").concat(detail ? linesIn(vb, "detail") : []);
+        out += roadPaths(rl, PL, W, H, detail ? ALL_ROADS : MAIN_ROADS);
+        Promise.all([loadTiles(vb, "main"), detail ? loadTiles(vb, "detail") : false]).then(([a, b]) => { if ((a || b) && el.isConnected && state.mode === "svg") redrawSoon(); });
+      }
 
       // 동선 — 도로 자료가 있으면 큰길을 따라, 없으면 직선
       const segs = [];
@@ -422,9 +534,11 @@ window.TripMap = (function () {
       });
 
       // 지역 표시
-      // 이름표 자리: 다른 지점 · 이동 경로를 가리지 않는 쪽으로 (괄호 부분은 빼고)
+      // 이름표 자리: 다른 지점 · 이동 경로를 가리지 않는 쪽으로 (괄호 부분은 빼고). 글자 크기는 설정 mapFontScale 반영
+      const mfs = (Shell.readSettings ? Shell.readSettings().mapFontScale : 1) || 1;
+      const lblFs = Math.round(11 * mfs * 10) / 10;
       const marks = AREAS.map(a => { const [x, y] = pt(areaCenter(T, a)); return { x, y, r: a.small ? 6 : 10, text: shortName(a.name) }; });
-      const labels = placeLabels(marks, segs, W, H);
+      const labels = placeLabels(marks, segs, W, H, lblFs);
       AREAS.forEach((a, i) => {
         const days = areaDays(T, a), lb = labels[i];
         const on = !state.day || days.includes(state.day);
@@ -435,7 +549,7 @@ window.TripMap = (function () {
         out += `<g class="area" data-area="${i}" style="cursor:pointer" opacity="${on ? 1 : 0.55}">
           <circle cx="${x}" cy="${y}" r="${r + (focus ? 6 : 0)}" fill="${c.fill}" stroke="${focus ? "var(--fg)" : c.ink}" stroke-width="${focus ? 3 : 2}"/>
           ${a.small ? "" : `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="${c.ink}" style="pointer-events:none">${i + 1}</text>`}
-          <text class="map-label" x="${lb.x}" y="${lb.y}" text-anchor="${lb.anchor}"><title>${Shell.esc(a.name)}</title>${Shell.esc(marks[i].text)}</text>
+          <text class="map-label" x="${lb.x}" y="${lb.y}" text-anchor="${lb.anchor}" style="font-size:${lblFs}px"><title>${Shell.esc(a.name)}</title>${Shell.esc(marks[i].text)}</text>
         </g>`;
       });
       // 현재 위치 (시뮬레이션 · GPS)
@@ -460,15 +574,15 @@ window.TripMap = (function () {
       if (!document.getElementById("leaflet-css")) { const css = document.createElement("link"); css.id = "leaflet-css"; css.rel = "stylesheet"; css.href = C.leafletCss; document.head.appendChild(css); }
       return Shell.loadScript(C.leafletJs);
     }
-    function drawApi(fit) {
+    function drawApi(fit, sync) {
       loadLeaflet().then(() => {
         if (gone) return;   // 불러오는 사이에 화면을 떠났다
         if (!leaflet) {
-          leaflet = L.map(host, { zoomControl: false, attributionControl: true });   // 확대 · 축소는 우리 리모컨으로
-          setHand(state.hand); leaflet.on("zoomend", zoomEnds);
+          leaflet = L.map(host, { zoomControl: false, attributionControl: true, zoomSnap: 0 });
+          setLocked(state.locked);
           L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap contributors" }).addTo(leaflet);
           lLayers = L.layerGroup().addTo(leaflet);
-          fit = true;
+          if (!sync) fit = true;
         }
         lLayers.clearLayers();
         const pl = T.places;
@@ -484,23 +598,23 @@ window.TripMap = (function () {
           const dimP = state.day && !days.includes(state.day);
           bounds.push([p.lat, p.lon]);
           L.circleMarker([p.lat, p.lon], { radius: id === state.focus ? 11 : dimP ? 6 : 8, color: "#fff", weight: 2, opacity: dimP ? 0.5 : 1, fillColor: getComputedStyle(document.documentElement).getPropertyValue(`--sp${dayColor(days[0] || 1).p}-d`).trim(), fillOpacity: dimP ? 0.45 : 1 })
-            .bindTooltip(Shell.esc(`${Shell.placeName(p)}${p.tbd ? " (" + p.tbd + ")" : ""}`)).addTo(lLayers)   // 말풍선은 HTML 로 들어간다
+            .bindTooltip(Shell.esc(`${Shell.placeName(p)}${p.tbd ? " (" + p.tbd + ")" : ""}`)).addTo(lLayers)
             .on("click", () => options.onPick && options.onPick(id, areaOf(T, id)));
         });
         if (state.car) L.circleMarker([state.car.lat, state.car.lon], { radius: 9, color: "#fff", weight: 3, fillColor: "#111", fillOpacity: 1 }).bindTooltip("현재 위치").addTo(lLayers);
-        if (state.focus && pl[state.focus] && !pl[state.focus].offmap) leaflet.panTo([pl[state.focus].lat, pl[state.focus].lon]);
+        if (sync) leaflet.setView([sync.lat, sync.lon], sync.zoom, { animate: false });
+        else if (state.focus && pl[state.focus] && !pl[state.focus].offmap) leaflet.panTo([pl[state.focus].lat, pl[state.focus].lon]);
         else if (fit && bounds.length) leaflet.fitBounds(bounds, { padding: [20, 20] });
-        setTimeout(() => leaflet.invalidateSize(), 50);
-      }).catch(() => { Shell.toast("실제 지도를 불러오지 못했습니다 — 통신 상태를 확인하세요"); state.mode = "svg"; el.querySelector('[data-m="api"]').classList.remove("on"); redraw(); });
+        setTimeout(() => leaflet && leaflet.invalidateSize(), 50);
+      }).catch(() => { Shell.toast("실제 지도를 불러오지 못했습니다 — 통신 상태를 확인하세요"); state.mode = "svg"; el.querySelector('[data-m="api"]').setAttribute("aria-pressed", "false"); redraw(); });
     }
 
-    function redraw(fit) {
+    function redraw(fit, sync) {
       const api = state.mode === "api";
       svg.style.display = api ? "none" : "block";
       host.hidden = !api;
       el.querySelector(".map-src").textContent = api ? "" : landMiss ? "지도 바탕을 불러오지 못했습니다 — 통신 상태를 확인한 뒤 다시 열어 주세요" : SRC();
-      if (api) drawApi(fit); else drawSvg();
-      zoomEnds();
+      if (api) drawApi(fit, sync); else drawSvg();
     }
 
     redraw();
@@ -514,6 +628,8 @@ window.TripMap = (function () {
       // 화면을 떠날 때 부른다: 문서 단축키 · 크기 지켜보기 · 다시 그리기 예약 · 실제 지도(Leaflet)를 거둔다
       destroy() {
         gone = true;
+        clearTimeout(lockToastTimer);
+        window.removeEventListener("yaho:settings", onSettingsChange);
         document.removeEventListener("keydown", onKey); sizeWatch.disconnect(); clearTimeout(settle);
         if (leaflet) { try { leaflet.remove(); } catch (e) { /* 이미 치워짐 */ } leaflet = null; }
       }

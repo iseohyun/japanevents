@@ -25,6 +25,19 @@ window.CalendarView = (function () {
     const years = new Set([today().getFullYear()]);
     list.forEach(p => { years.add(+p.start_date.slice(0, 4)); years.add(+p.end_date.slice(0, 4)); });
     const grids = () => [...years].sort((x, y) => y - x).map(y => yearGrid(list, y, sel?.id)).join("");
+    const refreshGrids = () => { const box = el.querySelector("#yg-list"); if (box && el.isConnected) box.innerHTML = grids(); };
+    // 잔디(1년 보기) 상단 설정 서랍 항목 (Common GUI year-view-settings: 요일표시 · 월 표시 · 휴일표시)
+    function setYgExtra() {
+      const s = Shell.readSettings ? Shell.readSettings() : {};
+      const wrap = document.createElement("div");
+      wrap.innerHTML = `<div class="row"><span>요일표시</span><label class="chk-row"><input type="checkbox" data-yg="ygShowDow" ${s.ygShowDow !== false ? "checked" : ""}> 표시</label></div>
+        <div class="row"><span>월 표시</span><label class="chk-row"><input type="checkbox" data-yg="ygShowMonthUnit" ${s.ygShowMonthUnit !== false ? "checked" : ""}> 「월」 붙이기</label></div>
+        <div class="row"><span>휴일표시</span><label class="chk-row"><input type="checkbox" data-yg="ygShowHolidays" ${s.ygShowHolidays !== false ? "checked" : ""}> 표시</label></div>`;
+      Shell.setHeaderExtra(wrap);
+    }
+    setYgExtra();
+    const onSet = () => { if (!el.isConnected) { window.removeEventListener("yaho:settings", onSet); return; } setYgExtra(); refreshGrids(); };
+    window.addEventListener("yaho:settings", onSet);
     el.innerHTML = `<div class="yg-list" id="yg-list">${grids()}</div>
       <section class="yg-sum" id="yg-sum">${sel ? planSummary(sel) : `<div class="muted">플랜이 없습니다</div>`}</section>
       <p class="muted ev-src">${LAYER_SRC}</p>`;
@@ -123,13 +136,15 @@ window.CalendarView = (function () {
     const byDay = new Map();   // 날짜 → 그날 플랜들
     inYear.forEach(p => { for (let d = parse(p.start_date); d <= parse(p.end_date); d = new Date(d.getTime() + DAY)) { const k = iso(d); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(p); } });
     const tIso = iso(today());
+    const s = Shell.readSettings ? Shell.readSettings() : {};
+    const showDow = s.ygShowDow !== false, showMonthUnit = s.ygShowMonthUnit !== false, showHol = s.ygShowHolidays !== false;
     const cell = (d, k, pos) => {
       const ps = byDay.get(k) || [];
       // 겹치는 날은 고른 플랜이 있으면 그 플랜, 아니면 늦게 출발한 플랜 색
       const top = ps.find(q => q.id === selId) || ps[ps.length - 1];
       // 쉬는 날: 한국 = 공휴일(data/holidays-kr.js) · 일요일 → 빨강, 일본 = 공휴일(data/holidays-jp.js) → 파랑, 둘 다면 왼쪽 반 빨강 · 오른쪽 반 파랑
-      // 일요일은 공휴일이 아니라 늘 빨강으로 칠한다. 위 「한국 공휴일」 · 「일본 공휴일」 글자를 눌러 끄면 그 나라 공휴일만 빠진다
-      const kh = ygShow.kr ? (window.KR_HOLIDAYS || {})[k] : null, jh = ygShow.jp ? (window.JP_HOLIDAYS || {})[k] : null;
+      // 일요일은 공휴일이 아니라 늘 빨강으로 칠한다. 휴일표시 설정이나 각 나라 층이 꺼지면 공휴일은 빼고 표시
+      const kh = showHol && ygShow.kr ? (window.KR_HOLIDAYS || {})[k] : null, jh = showHol && ygShow.jp ? (window.JP_HOLIDAYS || {})[k] : null;
       const kr = !!kh || d.getDay() === 0, jp = !!jh;
       const hol = kh || jh ? ` data-hol="${k}"` : "";   // 누르면 오른쪽 위에 그 휴일 설명
       // 칸 글자: 플랜 이름(켜져 있으면) > 한국 공휴일 > 일본 공휴일. 겹치는 날도 한국 글자가 기본
@@ -141,10 +156,9 @@ window.CalendarView = (function () {
         ? `<a class="${cls}" href="#/calendar/${top.id}"${hol} style="${pos};background-color:${planColor(top).mid}" title="${esc(tip)}" aria-label="${esc(tip)}">${mk}</a>`
         : `<i class="${cls}"${hol} style="${pos}" title="${esc(tip)}">${mk}</i>`;
     };
-    // 넓은 화면: 1년을 한 줄로(요일 글자 월 · 수 · 금, 「1월」). 휴대폰(600px 이하): 돌리지 않고 반년(1 ~ 6월 · 7 ~ 12월)씩 두 줄로,
-    // 요일 글자 없이 월은 숫자만, 칸은 정사각형으로 폭을 꽉 채운다. 둘 다 그려 두고 화면 폭으로 고른다(css .yg-full · .yg-half)
-    const mFull = (mm, pos) => `<span class="yg-m" style="${pos}">${mm + 1}월</span>`, mNum = (mm, pos) => `<span class="yg-m" style="${pos}">${mm + 1}</span>`;
-    const grid = `<div class="yg-full">${yearFrame(y, 0, 11, true, cell, mFull)}</div>`
+    // 넓은 화면: 1년을 한 줄로(요일표시 · 월 표시 설정 반영). 휴대폰(600px 이하): 반년(1 ~ 6월 · 7 ~ 12월)씩 두 줄로
+    const mFull = (mm, pos) => `<span class="yg-m" style="${pos}">${showMonthUnit ? (mm + 1) + "월" : (mm + 1)}</span>`, mNum = (mm, pos) => `<span class="yg-m" style="${pos}">${mm + 1}</span>`;
+    const grid = `<div class="yg-full">${yearFrame(y, 0, 11, showDow, cell, mFull)}</div>`
       + `<div class="yg-half">${yearFrame(y, 0, 5, false, cell, mNum)}${yearFrame(y, 6, 11, false, cell, mNum)}</div>`;
     const legend = inYear.map(p => `<a class="${p.id === selId ? "on" : ""}" href="#/calendar/${p.id}"><i class="pdot" style="background:${planColor(p).mid}"></i>${esc(summaryLines(p)[0])}</a>`).join("");
     return `<section class="yg">

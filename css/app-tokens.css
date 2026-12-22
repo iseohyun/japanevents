@@ -6,15 +6,16 @@
   --link: #1c5cab;
   --font-monospace: var(--font-mono);
   --font-scale: 1;
-  /* 강조색 (Plans 계열 「설정」 강조색) — 기본은 테마의 글자색, 설정에서 고르면 util.js 가 <html> style 로 덮는다 */
-  --accent: var(--fg);
+  /* 강조색 (Common GUI · Plans 계열 「설정」) — 기본은 테마 강조색(--accent-theme), 설정에서 고르면 util.js 가 <html> style 로 덮는다 */
+  --accent: var(--accent-theme, var(--fg));
   --on-accent: var(--bg);
   /* 일본 지명 · 출처의 일본 한자(数 · 内 · 国 …)는 맑은 고딕에 없는 글자가 있어 일본어 글꼴과 Noto Sans KR 을 뒤에 둔다.
      일본어 글꼴이 없는 PC(한국어 Windows 기본 상태)에서는 몇 글자가 네모로 보일 수 있다 — 한국어 이름을 함께 적어 둔다 */
   --font-body: 'IBM Plex Sans KR', 'Malgun Gothic', '맑은 고딕', 'Yu Gothic UI', 'Yu Gothic', 'Meiryo', 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans CJK KR', system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-skin]) { --paper: var(--surface); --link: #8ab4f8; } }
-:root:is([data-skin="dark"], [data-skin="navy"]) { --paper: var(--surface); --link: #8ab4f8; }
+:root:is([data-skin="dark"], [data-skin="navy"], [data-skin="contrast"]) { --paper: var(--surface); --link: #8ab4f8; }
+:root[data-skin="contrast"] { --on-accent: #000000; --link: #ffd400; }
 :root {
   --sp1-d: #5B1F0B; --sp1-m: #E44D1B; --sp1-l: #F4B8A4;
   --sp2-d: #375B0B; --sp2-m: #8AE41B; --sp2-l: #D0F4A4;
@@ -48,7 +49,8 @@
 }
 /* ---------- 역할: 어두운 테마 (면과 글자를 바꾼다) ---------- */
 :root[data-skin="dark"],
-:root[data-skin="navy"] {
+:root[data-skin="navy"],
+:root[data-skin="contrast"] {
   --sp1-fill: var(--sp1-d); --sp1-ink: var(--sp1-l);
   --sp2-fill: var(--sp2-d); --sp2-ink: var(--sp2-l);
   --sp3-fill: var(--sp3-d); --sp3-ink: var(--sp3-l);
@@ -56,7 +58,8 @@
   --sp5-fill: var(--sp5-d); --sp5-ink: var(--sp5-l);
 }
 :root[data-skin="dark"],
-:root[data-skin="navy"] {
+:root[data-skin="navy"],
+:root[data-skin="contrast"] {
   --pc1-fill: var(--pc1-d); --pc1-ink: var(--pc1-l);
   --pc2-fill: var(--pc2-d); --pc2-ink: var(--pc2-l);
   --pc3-fill: var(--pc3-d); --pc3-ink: var(--pc3-l);

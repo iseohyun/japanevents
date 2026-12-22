@@ -59,50 +59,37 @@ window.Shell = (function () {
     hotspring: '<path d="M4 20h16M7 16c0-2 2-2 2-4s-2-2-2-4M12 16c0-2 2-2 2-4s-2-2-2-4M17 16c0-2 2-2 2-4s-2-2-2-4"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
     pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 7 4 4H6l4-4-1-7z"/>',
-    flag: '<path d="M4 22V4M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1"/>'
+    flag: '<path d="M4 22V4M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
+    lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+    "refresh-cw": '<path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"/>',
+    trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'
   };
   function icon(name, cls) {
     return `<svg class="ic ${cls || ""}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.info}</svg>`;
   }
 
   const SETTINGS_KEY = "project_settings_v1";
+  const { DEFAULT_CUSTOM_THEME, DEFAULT_CUSTOM_SEA, MAP_SEA_PRESETS, isDarkTheme, isDarkHex, contrastRatio } = window.CgShell;
   function readSettings() {
-    try { return Object.assign({ theme: "system", fontScale: 1 }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")); }
-    catch (e) { return { theme: "system", fontScale: 1 }; }
+    try {
+      return Object.assign({
+        theme: "system", fontScale: 1, railSide: "right",
+        mapSea: "sky", mapShowTitlebar: true, mapLayout: "auto", mapVerticalOrder: "map-first", mapSplitSide: "left", mapFontScale: 1, mapRoads: 1, mapPrefetch: "wifi",
+        ygShowDow: true, ygShowMonthUnit: true, ygShowHolidays: true
+      }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
+    } catch (e) {
+      return { theme: "system", fontScale: 1, railSide: "right", mapSea: "sky", mapShowTitlebar: true, mapLayout: "auto", mapVerticalOrder: "map-first", mapSplitSide: "left", mapFontScale: 1, mapRoads: 1, mapPrefetch: "wifi", ygShowDow: true, ygShowMonthUnit: true, ygShowHolidays: true };
+    }
   }
-  function saveSettings(s) { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (e) { /* 저장 실패해도 동작 */ } }
-  /* 공통 설정 값 (Plans 계열 「설정」 › 공통 항목) — 고르는 즉시 적용, 이 기기에만 기억
-       mapApp: 위치를 누를 때 여는 지도 앱 · font: 글꼴 · accent: 강조색(기본 = 테마의 글자색) */
-  const FONTS = {
-    base: "",   // tokens.css 의 기본(IBM Plex)
-    system: "system-ui, -apple-system, 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif",
-    serif: "'Noto Serif KR', 'Nanum Myeongjo', 'Batang', '바탕', 'Yu Mincho', serif"
-  };
-  const ACCENTS = { base: "", blue: "#2456a6", orange: "#c4621a", purple: "#6b3fa0", red: "#b3261e" };
-  function applySettings(s) {
-    const root = document.documentElement;
-    if (s.theme && s.theme !== "system") root.setAttribute("data-skin", s.theme); else root.removeAttribute("data-skin");
-    root.style.setProperty("--font-scale", s.fontScale || 1);
-    // 표에 직접 적은 이름만 (아래 pick 은 이 줄보다 늦게 정의되어 여기서는 쓰지 못한다)
-    const own = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : "";
-    const f = own(FONTS, s.font); if (f) root.style.setProperty("--font-body", f); else root.style.removeProperty("--font-body");
-    const a = own(ACCENTS, s.accent);
-    if (a) { root.style.setProperty("--accent", a); root.style.setProperty("--on-accent", "#ffffff"); }
-    else { root.style.removeProperty("--accent"); root.style.removeProperty("--on-accent"); }
-    syncThemeColor();
+  function saveSettings(s) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (e) { /* 저장 실패해도 동작 */ }
+    window.dispatchEvent(new CustomEvent("yaho:settings", { detail: s }));
   }
-  /* 폰 시스템 막대(WebApp Common GUI 「설치」 › 폰 시스템 막대): Android 위 막대 색 = 지금 테마의 헤더 바탕(--sunken).
-     index.html 은 처음에 밝게 · 어둡게 두 줄(media)로 두고, 앱이 뜨면 지금 테마 값 한 줄로 바꾼다.
-     테마가 「시스템」이면 기기의 밝게 · 어둡게가 바뀔 때 다시 맞춘다 */
-  function syncThemeColor() {
-    const c = getComputedStyle(document.documentElement).getPropertyValue("--sunken").trim();
-    if (!c) return;
-    const metas = document.querySelectorAll('meta[name="theme-color"]');
-    if (!metas.length) return;
-    metas.forEach((m, i) => { if (i) m.remove(); });
-    metas[0].removeAttribute("media"); metas[0].setAttribute("content", c);
-  }
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncThemeColor);
+  function applySettings(s) { window.CgShell.applyThemeAndVars(s, { defaultSide: "right" }); }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applySettings(readSettings()));
   applySettings(readSettings());
 
   /* 폭 기준(px, 그 폭 이하일 때) — css 의 @media · @container 값과 같은 이 값들뿐이다 (tools/version.mjs --check 가 맞는지 본다)
@@ -230,6 +217,6 @@ window.Shell = (function () {
     return { p: c, fill: `var(--pc${c}-fill)`, ink: `var(--pc${c}-ink)`, mid: `var(--pc${c}-mid)` };
   }
 
-  return { icon, readSettings, saveSettings, applySettings, BP, mq,
+  return { icon, readSettings, saveSettings, applySettings, DEFAULT_CUSTOM_THEME, DEFAULT_CUSTOM_SEA, MAP_SEA_PRESETS, isDarkTheme, isDarkHex, contrastRatio, BP, mq,
     MAP_APPS, mapAppName, won, yen, num, toMin, hhmm, dur, haversine, dayColor, KIND, kindOf, kindClass, pick, esc, loadScript, DAY_MS, isoDate, parseDate, todayLocal, mapsLink, telHref, dirLink, fmtDate, todayIso, csv, nights, STATUS, statusOf, planColor, setPlanOrder, placeName, telSearch };
 })();

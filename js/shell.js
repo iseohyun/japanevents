@@ -11,12 +11,12 @@
  *     — 이 줄과 index.html · share.html 의 ?v= 를 함께 바꾸고, 어긋난 곳이 없는지 검사한다.
  */
 window.AppVersion = "v0.2.0";
-window.SiteVersion = "20261221v63";
+window.SiteVersion = "20261222v69";
 
 Object.assign(window.Shell, (function () {
-  const { icon, esc, readSettings, saveSettings, applySettings, mq } = Shell;
-  const PANEL_KEY = "yaho_admin_panel_v1";
-  const THEMES = [["system", "시스템"], ["light", "밝게"], ["dark", "어둡게"], ["gray", "스톤"], ["navy", "네이비"]];
+  const { icon, esc, readSettings, saveSettings, applySettings, DEFAULT_CUSTOM_THEME, DEFAULT_CUSTOM_SEA, isDarkHex, contrastRatio, mq } = Shell;
+  const CG = window.CgShell;
+  const PANEL_KEY = "yaho_admin_panel_v1", PANEL_W_KEY = "yaho_admin_panel_w_v1";
   const LOGO_SVG = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="var(--brand-navy)" stroke-width="2.2"/><path d="M 10.2 44 Q 22 38.5 28 23 L 36 23 Q 42 38.5 53.8 44" fill="none" stroke="var(--brand-navy)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M 23.7 31.9 Q 27 34.4 29.4 31.8 Q 32 29.5 34.6 31.8 Q 37 34.4 40.3 31.9" fill="none" stroke="var(--brand-navy)" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/><circle cx="43.5" cy="19.5" r="3.5" fill="none" stroke="var(--brand-accent)" stroke-width="2.2"/><path d="M 21 49.2 Q 32 47.4 43 49.2" fill="none" stroke="var(--brand-accent)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 
   let opts = null, app = null, tabHandler = null, toastTimer = null;
@@ -47,41 +47,48 @@ Object.assign(window.Shell, (function () {
     opts = o;
     app = document.createElement("div");
     app.className = "app cg-shell" + (o.bare ? " bare" : "");
-    app.dataset.side = "left";
+    app.dataset.side = readSettings().railSide === "right" ? "right" : "left";
+    try {
+      const pw = parseInt(localStorage.getItem(PANEL_W_KEY) || "", 10);
+      if (pw >= 180 && pw <= 480) app.style.setProperty("--panel-w", pw + "px");
+    } catch (e) { /* 저장된 폭 읽기 실패 무시 */ }
     app.innerHTML = `
       ${o.bare ? "" : `<aside class="cg-sidebar">
       <nav class="rail cg-rail" aria-label="주 메뉴">
         <div class="cg-rail-group">
-        <a class="logo" href="#/plans" title="야호트래블 플랜 관리" aria-label="야호트래블 플랜 관리">${LOGO_SVG}</a>
+        <a class="logo" href="#/plans" title="야호트래블 플랜 관리 (홈)" aria-label="야호트래블 플랜 관리 홈">${LOGO_SVG}</a>
         ${(o.rail || []).map(r => `<a class="rail-btn cg-rail-btn" data-rail="${r.id}" href="#/${r.id}" title="${r.label}" aria-label="${r.label}">${icon(r.icon)}</a>`).join("")}
         ${(o.planRail || []).length ? `<div class="rail-sep" hidden></div>` + o.planRail.map(r => `<a class="rail-btn cg-rail-btn ${r.cls || ""}" data-prail="${r.id}" href="#/plans" title="${r.label}" aria-label="${r.label}" hidden>${icon(r.icon)}</a>`).join("") : ""}
         </div>
         <div class="cg-rail-group">
-        ${o.settingsPage ? `<a class="rail-btn cg-rail-btn" data-rail="settings" href="#/settings" title="설정" aria-label="설정">${icon("gear")}</a>` : ""}
+        ${o.settingsPage ? `<a class="rail-btn cg-rail-btn" data-rail="settings" href="#/settings" title="전체 설정" aria-label="전체 설정">${icon("gear")}</a>` : ""}
         <div class="rail-foot"></div>
+        <button type="button" class="rail-btn cg-rail-btn" data-act="info" title="정보 · 도움말" aria-label="정보 · 도움말">${icon("info")}</button>
+        <div class="rail-install"></div>
         </div>
       </nav>
       <section class="panel cg-panel" aria-label="패널">
         <div class="panel-head cg-panel-head"><span class="panel-title"></span>
           <button class="icon-btn cg-icon-btn" data-act="panel" title="패널 닫기" aria-label="패널 닫기">${icon("x")}</button></div>
         <div class="panel-body cg-panel-body"></div>
-        <div class="panel-foot cg-panel-foot">${window.AppVersion} · ${window.SiteVersion}</div>
+        <div class="panel-foot cg-panel-foot"><button type="button" class="ver-btn" data-act="check-upd" title="누르면 최신 버전을 확인합니다">${window.AppVersion} · ${window.SiteVersion}</button></div>
+        <div class="cg-resizer" aria-hidden="true" title="끌어서 패널 너비 조절 (더블클릭 초기화)"></div>
       </section>
       </aside>
       <div class="cg-backdrop" data-act="drawer-close"></div>`}
       <div class="main cg-column">
         <header class="header cg-header">
-          <div class="left">
-            ${o.bare ? `<span class="brand"><span class="brand-mark">${LOGO_SVG}</span><span>YAHO TRAVEL</span></span>` : `<button class="icon-btn" data-act="menu" title="메뉴" aria-label="메뉴">${icon("menu")}</button>`}
-            <span class="title cg-title"></span>
-          </div>
+          ${o.bare ? `<span class="brand"><span class="brand-mark">${LOGO_SVG}</span><span>YAHO TRAVEL</span></span>` : `<button class="icon-btn cg-icon-btn cg-menu-btn" data-act="menu" title="메뉴" aria-label="메뉴">${icon("menu")}</button>`}
+          <span class="title cg-title"></span>
           <div class="tabs-wrap cg-header-mid"><div class="tabs" role="tablist"></div></div>
           <div class="right cg-header-end">
             <span class="hdr-acts"></span>
-            <button class="icon-btn" data-act="mapfix" title="지도 고정" aria-label="지도 고정" hidden>${icon("map")}</button>
-            <button class="icon-btn" data-act="settings" title="설정" aria-label="설정">${icon("gear")}</button>
+            <button class="icon-btn cg-icon-btn" data-act="mapfix" title="지도 고정" aria-label="지도 고정" hidden>${icon("map")}</button>
+            <button class="icon-btn cg-icon-btn" data-act="settings" title="설정" aria-label="설정">${icon("gear")}</button>
+            <a class="icon-btn cg-icon-btn cg-undo-pulse" data-act="settings-back" href="#/plans" title="돌아가기" aria-label="돌아가기" hidden>${icon("undo")}</a>
           </div>
           <div class="pop" id="settings-pop"></div>
+          <div class="cg-toast" role="status"></div>
         </header>
         <div class="pop-scrim" aria-hidden="true"></div>
         <main class="content cg-main"><div class="content-inner" id="view"></div></main>
@@ -91,10 +98,13 @@ Object.assign(window.Shell, (function () {
     document.body.prepend(app);
     if (!o.bare) {
       syncPanel();
+      CG.bindPanelResize(app, { storageKey: PANEL_W_KEY, onToast: toast });
+      CG.bindEdgeSwipe(app, { isMobile: isNarrow });
       // 칸이 바뀌면 서랍 · 반쪽 패널을 닫고, 패널 상태를 그 칸에 맞춘다
       ["phone", "half"].forEach(n => mq(n).addEventListener("change", () => { halfPanel = false; app.removeAttribute("data-drawer"); syncPanel(); }));
     }
-    if (o.railFoot) app.querySelector(".rail-foot").innerHTML = installBtn() + o.railFoot();
+    if (o.railFoot) app.querySelector(".rail-foot").innerHTML = o.railFoot();
+    if (app.querySelector(".rail-install")) app.querySelector(".rail-install").innerHTML = installBtn();
     refreshActs(); window.addEventListener("hashchange", refreshActs);   // 고정 표시는 주소마다 다르다
 
     app.addEventListener("click", e => {
@@ -105,6 +115,8 @@ Object.assign(window.Shell, (function () {
         else if (act === "panel") { if (isNarrow()) app.removeAttribute("data-drawer"); else togglePanel(); }
         else if (act === "drawer-close") app.removeAttribute("data-drawer");
         else if (act === "settings") toggleSettings();
+        else if (act === "info") openInfoDrawer();
+        else if (act === "check-upd") checkUpdate(true);
         else if (act === "mapfix") { const s = readSettings(); s.mapFixed = !s.mapFixed; saveSettings(s); applyMapFix(); Shell.toast(s.mapFixed ? "지도 고정 — 일정만 아래 상자 안에서 넘깁니다" : "지도 고정 해제 — 화면을 밀면 지도가 위로 올라갑니다"); }
         return;
       }
@@ -142,16 +154,21 @@ Object.assign(window.Shell, (function () {
   const verKey = v => { const m = /^(\d{8})v(\d+)$/.exec(v || ""); return m ? [+m[1], +m[2]] : null; };
   const newer = (a, b) => { const x = verKey(a), y = verKey(b); return !!x && !!y && (x[0] > y[0] || (x[0] === y[0] && x[1] > y[1])); };
   let updBusy = false;
-  async function checkUpdate() {
-    if (updBusy || !navigator.onLine) return;
+  async function checkUpdate(manual) {
+    if (updBusy) return;
+    if (!navigator.onLine) { if (manual) toast("오프라인 상태라 최신 버전을 확인할 수 없습니다"); return; }
     updBusy = true;
     try {
       const r = await fetch(new URL("index.html", location.href).pathname + "?_=" + Date.now(), { cache: "no-store" });
-      if (!r.ok) return;
+      if (!r.ok) { if (manual) toast("버전을 확인하지 못했습니다"); return; }
       const m = /<meta name="build" content="([^"]+)"/.exec(await r.text()), build = m && m[1];
       let skip = ""; try { skip = localStorage.getItem(UPD_SKIP_KEY) || ""; } catch (e) { /* 기억 못 해도 알림은 뜬다 */ }
-      if (build && newer(build, window.SiteVersion) && build !== skip) showUpdate(build);
-    } catch (e) { console.info("새 판 확인을 건너뜀:", e.message || e); }
+      if (build && newer(build, window.SiteVersion) && (manual || build !== skip)) showUpdate(build);
+      else if (manual) toast(`최신 버전입니다 (${window.AppVersion} · ${window.SiteVersion})`);
+    } catch (e) {
+      console.info("새 판 확인을 건너뜀:", e.message || e);
+      if (manual) toast("버전을 확인하지 못했습니다");
+    }
     finally { updBusy = false; }
   }
   function showUpdate(build) {
@@ -169,7 +186,10 @@ Object.assign(window.Shell, (function () {
     setInterval(checkUpdate, UPD_EVERY);
   }
 
-  function refreshRailFoot() { if (opts && opts.railFoot && app.querySelector(".rail-foot")) app.querySelector(".rail-foot").innerHTML = installBtn() + opts.railFoot(); }
+  function refreshRailFoot() {
+    if (opts && opts.railFoot && app.querySelector(".rail-foot")) app.querySelector(".rail-foot").innerHTML = opts.railFoot();
+    if (app && app.querySelector(".rail-install")) app.querySelector(".rail-install").innerHTML = installBtn();
+  }
 
   /* 앱 설치 단추 (Plans 계열 「설치와 기기 사본」) — 레일 맨 아래. 설치해서 연 창(standalone)에서는 숨긴다.
      크롬 · 엣지 · 안드로이드: beforeinstallprompt 를 받아 두었다가 누르면 설치 창. iOS 사파리: 「공유 → 홈 화면에 추가」 안내 */
@@ -191,7 +211,15 @@ Object.assign(window.Shell, (function () {
       <div class="row-actions" style="justify-content:center;margin-top:14px"><button class="btn" onclick="Shell.closeModal()">닫기</button></div></div>`, true);
   });
   // 화면을 옮길 때마다 레일 주소를 기본(#/<id>)으로 되돌린다. 지도처럼 플랜을 보는 화면은 setRailHref로 그 플랜 주소를 건다
-  function setRail(id) { app.querySelectorAll("[data-rail]").forEach(b => { b.classList.toggle("on", b.dataset.rail === id); b.setAttribute("aria-pressed", String(b.dataset.rail === id)); b.setAttribute("href", "#/" + b.dataset.rail); }); }
+  function setRail(id) {
+    app.querySelectorAll("[data-rail]").forEach(b => {
+      const on = b.dataset.rail === id;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+      if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+      b.setAttribute("href", "#/" + b.dataset.rail);
+    });
+  }
   /* 플랜 안에서만 보이는 레일 칸(일정 · 관리자 · 고객정보 · 고객 · 홍보 · 긴급 — app.js 가 planRail 로 넘긴다).
      planId 가 없으면 모두 숨긴다. ids: 이 역할이 볼 수 있는 칸, cur: 지금 칸(강조) */
   function setPlanRail(planId, ids, cur) {
@@ -246,6 +274,89 @@ Object.assign(window.Shell, (function () {
     if (axis() === "half") halfPanel = !halfPanel;
     else { try { localStorage.setItem(PANEL_KEY, fullPanel() ? "closed" : "open"); } catch (e) { /* 무시 */ } }
     syncPanel();
+  }
+  function openPanel(title, html) {
+    setPanel(title, html);
+    if (axis() === "mobile") app.dataset.drawer = "open";
+    else if (axis() === "half") { halfPanel = true; syncPanel(); }
+    else { try { localStorage.setItem(PANEL_KEY, "open"); } catch (e) { /* 무시 */ } syncPanel(); }
+  }
+  /* 레일 아래 정보 서랍 (Common GUI rail-bottom · info-rail-default-qna: 정보 클릭 시 서랍 열기 + 기본 QnA 페이지 표시) */
+  function openInfoDrawer() {
+    openPanel("정보", `<div class="info-nav">
+      <a class="nav-item" href="#/info/about">${icon("info", "ic-14")} 사이트 소개</a>
+      <a class="nav-item" href="#/info/oss">${icon("file-text", "ic-14")} 사용된 오픈소스</a>
+      <a class="nav-item" href="#/info/qna">${icon("search", "ic-14")} 도움말 · QnA</a>
+    </div>`);
+    if (!/^#\/info(\/|$)/.test(location.hash)) location.hash = "#/info/qna";
+  }
+  const INFO_QNA = [
+    ["일정 수정은 어디서 하나요?", "플랜에 들어간 뒤 왼쪽(또는 오른쪽) 레일의 「관리자」 칸에서 일정 · 숙소 · 비용 · 참가자를 수정할 수 있습니다."],
+    ["오프라인에서도 일정과 지도를 볼 수 있나요?", "플랜 화면 헤더(모바일은 설정 서랍 맨 위)의 「미리 받기」 버튼을 누르면 일정 · 지도 · 첨부 파일이 기기에 저장되어 통신 없이도 열립니다."],
+    ["레일(사이드바) 위치를 오른쪽으로 옮길 수 있나요?", "전체 설정(#/settings)의 기본세팅 › 레일 위치에서 왼쪽 · 오른쪽을 고를 수 있습니다."],
+    ["지도를 클릭했을 때 열리는 기본 지도 앱을 바꾸고 싶어요.", "전체 설정 › 지도세팅 › 기본 지도 앱에서 네이버 지도 · 카카오맵 · 구글 지도 중 고를 수 있습니다."],
+    ["설정이나 테마는 다른 기기에도 동기화되나요?", "아니요. 테마 · 글자 크기 · 레일 위치 · 지도 앱 등 화면 설정은 이 브라우저(기기)에만 저장됩니다."],
+    ["최신 버전이 반영되지 않은 것 같아요.", "사이드바 패널 맨 아래의 버전 · 빌드번호를 누르면 서버의 최신 버전을 바로 확인합니다."]
+  ];
+  function infoPage(el, sub) {
+    const cur = sub || "qna";
+    const nav = `<div class="info-nav">
+      <a class="nav-item ${cur === "about" ? "on" : ""}" href="#/info/about">${icon("info", "ic-14")} 사이트 소개</a>
+      <a class="nav-item ${cur === "oss" ? "on" : ""}" href="#/info/oss">${icon("file-text", "ic-14")} 사용된 오픈소스</a>
+      <a class="nav-item ${cur === "qna" ? "on" : ""}" href="#/info/qna">${icon("search", "ic-14")} 도움말 · QnA</a>
+    </div>`;
+    setPanel("정보", nav);
+    if (cur === "oss") {
+      setTitle("사용된 오픈소스");
+      el.innerHTML = `<div class="info-page">
+        <p class="muted">야호트래블 행사 관리 웹앱이 사용하는 공개 라이브러리 · 지도 자료 · 아이콘 · 글꼴입니다.</p>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>이름</th><th>용도</th><th>라이선스 / 출처</th></tr></thead><tbody>
+          <tr><td><b>SH Standard (Common GUI · Plans 계열)</b></td><td>화면 틀 · 토큰 · 테마 아이콘 표준</td><td>iseohyun.com</td></tr>
+          <tr><td><b>Lucide Icons</b></td><td>선형 UI 아이콘</td><td>ISC License</td></tr>
+          <tr><td><b>Supabase JS</b></td><td>인증(Google OAuth) · 데이터베이스</td><td>MIT License</td></tr>
+          <tr><td><b>Leaflet</b></td><td>위성 · 거리 지도 표시</td><td>BSD-2-Clause</td></tr>
+          <tr><td><b>OpenStreetMap / GSI Japan / Natural Earth</b></td><td>행정구역 · 도로 · 배경 지도 자료</td><td>ODbL / CC BY 4.0 / Public Domain</td></tr>
+          <tr><td><b>IBM Plex Sans KR</b></td><td>기본 본문 글꼴</td><td>SIL Open Font License 1.1</td></tr>
+        </tbody></table></div></div>`;
+      return;
+    }
+    if (cur === "qna") {
+      setTitle("도움말 · QnA");
+      el.innerHTML = `<div class="info-page">
+        <div class="qna-search">${icon("search", "ic-14")}<input type="search" class="inp" id="qna-q" placeholder="질문이나 키워드로 검색…" aria-label="QnA 검색"></div>
+        <div id="qna-list"></div>
+      </div>`;
+      const box = el.querySelector("#qna-list"), inp = el.querySelector("#qna-q");
+      const draw = () => {
+        const kw = (inp.value || "").trim().toLowerCase();
+        const rows = INFO_QNA.filter(([q, a]) => !kw || q.toLowerCase().includes(kw) || a.toLowerCase().includes(kw));
+        box.innerHTML = rows.length ? rows.map(([q, a]) => `<details class="qna-item" open>
+          <summary><span class="qna-badge q">Q</span><span>${esc(q)}</span></summary>
+          <div class="qna-ans"><span class="qna-badge a">A</span><div>${esc(a)}</div></div>
+        </details>`).join("") : `<p class="muted">검색 결과가 없습니다.</p>`;
+      };
+      inp.oninput = draw;
+      draw();
+      return;
+    }
+    setTitle("사이트 소개");
+    el.innerHTML = `<div class="info-page">
+      <p><b>야호트래블 행사 관리 웹앱 (admin.yahotravel.co.kr)</b>은 여행 일정 · 인솔자(TC) 현장 진행 · 원가/정산 · 고객 안내를 한 곳에서 관리하는 웹 애플리케이션입니다.</p>
+      <ul class="info-list">
+        <li><b>버전</b>: ${esc(window.AppVersion)} · 빌드 ${esc(window.SiteVersion)} <button type="button" class="btn sm" id="info-chk">최신 버전 확인</button></li>
+        <li><b>표준</b>: SH Standard (WebApp Common GUI · Plans 계열)</li>
+        <li><b>문의</b>: 야호트래블 (${esc((window.APP_CONFIG && window.APP_CONFIG.tel) || "")})</li>
+      </ul></div>`;
+    const btn = el.querySelector("#info-chk"); if (btn) btn.onclick = () => checkUpdate(true);
+  }
+  /* 설정 페이지 모드: 헤더의 설정 아이콘(i-gear)을 숨기고 되돌아가기 아이콘(i-undo, 깜빡임)만 표시 */
+  function setSettingsMode(on, backHref) {
+    if (!app) return;
+    const gear = app.querySelector('[data-act="settings"]');
+    const back = app.querySelector('[data-act="settings-back"]');
+    if (gear) gear.hidden = !!on;
+    if (back) { back.hidden = !on; if (backHref) back.setAttribute("href", backHref); }
+    if (on) closeSettings();
   }
 
   /* 설정 화면 구성
@@ -305,68 +416,167 @@ Object.assign(window.Shell, (function () {
       }
     });
   }
-  /* 설정 (Plans 계열 「설정」) — 둘로 나눈다
-   *  · 현재 화면 설정 판(헤더 톱니): 1행 추가 기능 아이콘(휴대폰) → 「이 화면」 → 테마 디스크 → 「설정 페이지로 →」
-   *    헤더 바로 아래에서 0.25초에 내려오고, 판 밖은 흐리게(blur 6px) 덮는다 — 헤더는 흐리게 하지 않는다
-   *  · 설정 페이지(#/settings, 레일 톱니): 공통 항목(테마 · 지도 앱 · 글자 크기 · 글꼴 · 강조색) → 앱 고유 항목
+  /* 설정 (Common GUI · Plans 계열 「설정」) — 둘로 나눈다
+   *  · 현재 화면 설정 판(헤더 톱니): 1행 추가 기능 아이콘(휴대폰) → 「이 화면」 → 테마 12종(theme-icon.css) → 가장 아래 단독 행 「상세 설정으로 →」
+   *    내용이 커져도 한 화면(100dvh - --header-h - 12px) 안에 들어오고 넘치면 내부 스크롤.
+   *  · 전체 설정 페이지(#/settings, 레일 톱니): 번호 없는 접기/펼치기 섹션(border 없음) — 기본세팅 · 지도세팅 · 기타
    *  · 고객 공유 화면(bare)은 설정 페이지가 없으니 판에 모든 설정
    *  모든 값은 고르는 즉시 적용하고 이 기기에만 기억한다(util.js readSettings · saveSettings) */
-  const FONT_OPTS = [["base", "기본"], ["system", "시스템 고딕"], ["serif", "명조"]];
-  const ACCENT_OPTS = [["base", "기본(테마)", "var(--fg)"], ["blue", "파랑", "#2456a6"], ["orange", "주황", "#c4621a"], ["purple", "보라", "#6b3fa0"], ["red", "빨강", "#b3261e"]];
-  const SIZE_OPTS = [[0.92, "작게"], [1, "보통"], [1.12, "크게"]];
-  const sizeOf = v => SIZE_OPTS.reduce((b, o) => Math.abs(o[0] - (v || 1)) < Math.abs(b[0] - (v || 1)) ? o : b)[0];   // 예전 값(0.9 · 1.15)은 가까운 칸으로
-  function themeHtml(s) {
-    return `<div class="set-sec">테마</div>
-        <div class="discs">${THEMES.map(([v, l]) => `<button type="button" data-theme="${v}" class="disc-btn ${(s.theme || "system") === v ? "on" : ""}" aria-pressed="${(s.theme || "system") === v}">
-          <span class="disc disc-${v}"></span><span class="disc-l">${l}</span></button>`).join("")}</div>`;
-  }
-  function commonHtml(s) {
-    const app = s.mapApp || "naver";
-    return themeHtml(s)
-      + `<div class="set-sec">지도 앱 <small class="muted">위치를 누르면 이 앱으로 엽니다</small></div>
-        <div class="apps">${Shell.MAP_APPS.map(([v, l, ch, col]) => `<button type="button" data-mapapp="${v}" class="app-btn ${app === v ? "on" : ""}" aria-pressed="${app === v}">
-          <span class="app-dot" style="background:${col}">${ch}</span><span>${l}</span></button>`).join("")}</div>
-      <div class="row"><span>글자 크기</span>
-        <span class="seg">${SIZE_OPTS.map(([v, l]) => `<button data-fs="${v}" class="${sizeOf(s.fontScale) === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
+  const FONT_OPTS = [["base", "기본"], ["system", "고딕"], ["serif", "명조"]];
+  const ACCENT_OPTS = [["base", "자동(테마)", "var(--accent-theme, var(--fg))"], ["blue", "파랑", "#2456a6"], ["orange", "주황", "#c4621a"], ["purple", "보라", "#6b3fa0"], ["red", "빨강", "#b3261e"]];
+  const themeNameOf = CG.themeNameOf;
+  const themeHtml = CG.renderThemePicker;
+  const customThemeHtml = CG.renderCustomThemeBox;
+  function basicSettingsHtml(s, inPop) {
+    const pct = Math.round((s.fontScale || 1) * 100);
+    const fontVal = s.font === "default" ? "base" : s.font === "gothic" ? "system" : (s.font || "base");
+    const railSide = s.railSide === "right" ? "right" : "left";
+    return themeHtml(s) + (inPop ? "" : customThemeHtml(s))
+      + `<div class="row"><span>글자 크기</span>
+        <span class="fs-ctrl"><span class="seg"><button type="button" data-fs-step="-0.1" title="글자 더 작게">더 작게</button><button type="button" data-fs-reset="1" title="100%로 되돌리기">기본크기</button><button type="button" data-fs-step="0.1" title="글자 더 크게">더 크게</button></span><span class="fs-val">${pct}%</span></span></div>
       <div class="row"><span>글꼴</span>
-        <span class="seg">${FONT_OPTS.map(([v, l]) => `<button data-font="${v}" class="${(s.font || "base") === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
-      <div class="set-sec">강조색</div>
-        <div class="accents">${ACCENT_OPTS.map(([v, l, c]) => `<button type="button" data-accent="${v}" class="acc ${(s.accent || "base") === v ? "on" : ""}" title="${l}" aria-label="${l}" aria-pressed="${(s.accent || "base") === v}"><span style="background:${c}"></span></button>`).join("")}</div>`;
+        <span class="seg">${FONT_OPTS.map(([v, l]) => `<button type="button" data-font="${v}" class="${fontVal === v ? "on" : ""}">${l}</button>`).join("")}</span></div>`
+      + (!inPop && opts && opts.settingsPage ? `<div class="row"><span>레일 위치</span>
+        <span class="seg">${[["left", "왼쪽"], ["right", "오른쪽"]].map(([v, l]) => `<button type="button" data-railside="${v}" class="${railSide === v ? "on" : ""}">${l}</button>`).join("")}</span></div>` : "")
+      + `<div class="row"><span>강조색</span>
+        <div class="accents">${ACCENT_OPTS.map(([v, l, c]) => `<button type="button" data-accent="${v}" class="acc ${(s.accent || "base") === v ? "on" : ""}" title="${l}" aria-label="${l}" aria-pressed="${(s.accent || "base") === v}"><span style="background:${c}"></span></button>`).join("")}</div></div>`;
+  }
+  const PREFETCH_NOTE = { wifi: "Wi-Fi에 연결됐을 때만 다가오는 플랜의 지도 · 자료를 미리 받습니다.", always: "모바일 데이터에서도 지도 · 자료를 미리 받습니다.", never: "자동으로 미리 받지 않고, 필요할 때만 수동으로 받습니다." };
+  function mapSettingsHtml(s) {
+    const curApp = s.mapApp || "naver", pf = s.mapPrefetch || "wifi";
+    const mfs = Math.round((s.mapFontScale || 1) * 100);
+    const roads = s.mapRoads != null ? s.mapRoads : 1;
+    const jpReady = !!window.JAPAN_PREFS;
+    return CG.renderSeaPicker(s) + `
+      <div class="row"><span>도로 표시</span>
+        <span class="cg-map-pop-seg">${[0, 1, 2].map(v => `<button type="button" class="cg-map-pop-circle" data-mroad="${v}" aria-pressed="${roads === v}" title="${v === 0 ? "도로 숨김" : v === 1 ? "고속 · 국도" : "모든 도로"}">${v}</button>`).join("")}</span></div>
+      <div class="row"><span>화면 배치</span>
+        <span class="seg">${[["auto", "자동"], ["vertical", "세로보기"], ["split", "2단 보기"]].map(([v, l]) => `<button type="button" data-mlayout="${v}" class="${(s.mapLayout || "auto") === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
+      <div class="row"><span>세로보기 순서</span>
+        <span class="seg">${[["map-first", "지도 우선"], ["plan-first", "일정 우선"]].map(([v, l]) => `<button type="button" data-mvorder="${v}" class="${(s.mapVerticalOrder || "map-first") === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
+      <div class="row"><span>2단 보기 지도 위치</span>
+        <span class="seg">${[["left", "왼쪽"], ["right", "오른쪽"]].map(([v, l]) => `<button type="button" data-msplit="${v}" class="${(s.mapSplitSide || "left") === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
+      <div class="row"><span>지도 타이틀바</span>
+        <label class="chk-row"><input type="checkbox" data-mtitlebar ${s.mapShowTitlebar !== false ? "checked" : ""}> 표시</label></div>
+      <div class="row"><span>지도 글자 크기</span>
+        <span class="fs-ctrl"><span class="seg"><button type="button" data-mfs-step="-0.1">더 작게</button><button type="button" data-mfs-reset="1">기본크기</button><button type="button" data-mfs-step="0.1">더 크게</button></span><span class="fs-val">${mfs}%</span></span></div>
+      <div class="row"><span>지도 미리 받기</span>
+        <div class="pf-col"><span class="seg">${[["wifi", "Wi-Fi에서만"], ["always", "항상"], ["never", "미리 받지 않음"]].map(([v, l]) => `<button type="button" data-mprefetch="${v}" class="${pf === v ? "on" : ""}">${l}</button>`).join("")}</span>
+        <div class="muted" style="font-size:12px;margin-top:4px">${PREFETCH_NOTE[pf] || PREFETCH_NOTE.wifi}</div></div></div>
+      <div class="set-sec">저장한 지도 자료</div>
+      <table class="map-data-tbl"><thead><tr><th>나라</th><th>행정지도</th><th>도로정보</th></tr></thead><tbody>
+        <tr><td>일본</td>
+          <td><span>${jpReady ? "340KB (N03)" : "필요 시 받음"}</span> <button type="button" class="icon-btn sm-ic" data-mdata="refresh-jp" title="행정지도 새로고침" aria-label="일본 행정지도 새로고침">${icon("refresh-cw", "ic-14")}</button></td>
+          <td><span>1°×1° 타일 (OSM)</span> <button type="button" class="icon-btn sm-ic" data-mdata="clear-cache" title="저장된 지도 캐시 지우기" aria-label="저장된 지도 캐시 지우기">${icon("trash", "ic-14")}</button></td></tr>
+      </tbody></table>
+      <div class="set-sec">기본 지도 앱 <small class="muted">위치를 누르면 이 앱으로 엽니다</small></div>
+      <div class="apps-grid">${Shell.MAP_APPS.map(([v, l, ch, col]) => `<button type="button" data-mapapp="${v}" class="app-mark-btn ${curApp === v ? "on" : ""}" aria-pressed="${curApp === v}">
+        <span class="app-mark" style="background:${col}">${ch}</span><span class="app-mark-l">${l}</span></button>`).join("")}</div>`;
+  }
+  function scheduleYearSettingsHtml(s) {
+    return `<div class="row"><span>잔디 표시 (1년 보기)</span>
+      <span class="chk-group">
+        <label class="chk-row"><input type="checkbox" data-yg="ygShowDow" ${s.ygShowDow !== false ? "checked" : ""}> 요일표시</label>
+        <label class="chk-row"><input type="checkbox" data-yg="ygShowMonthUnit" ${s.ygShowMonthUnit !== false ? "checked" : ""}> 월 표시</label>
+        <label class="chk-row"><input type="checkbox" data-yg="ygShowHolidays" ${s.ygShowHolidays !== false ? "checked" : ""}> 휴일표시</label>
+      </span></div>`;
   }
   function appHtml(s) {
     return `${opts.settingsExtra ? opts.settingsExtra() : ""}
       <div class="row"><span>일정 재생 · 일정마다</span>
-        <span class="seg">${[2, 3, 5, 8].map(v => `<button data-dwell="${v}" class="${(s.dwell || 3) == v ? "on" : ""}">${v}초</button>`).join("")}</span></div>
+        <span class="seg">${[2, 3, 5, 8].map(v => `<button type="button" data-dwell="${v}" class="${(s.dwell || 3) == v ? "on" : ""}">${v}초</button>`).join("")}</span></div>
       <div class="row"><span>고정 안 하면 지금으로</span>
-        <span class="seg">${[5, 10, 20, 30].map(v => `<button data-snap="${v}" class="${(s.snapBack || 10) == v ? "on" : ""}">${v}초</button>`).join("")}</span></div>
+        <span class="seg">${[5, 10, 20, 30].map(v => `<button type="button" data-snap="${v}" class="${(s.snapBack || 10) == v ? "on" : ""}">${v}초</button>`).join("")}</span></div>
       <div class="row"><span>상호 표기</span>
-        <span class="seg">${[["ja", "일본어"], ["ko", "한국어"]].map(([v, l]) => `<button data-pl="${v}" class="${(s.placeLang || "ja") === v ? "on" : ""}">${l}</button>`).join("")}</span></div>`;
+        <span class="seg">${[["ja", "일본어"], ["ko", "한국어"]].map(([v, l]) => `<button type="button" data-pl="${v}" class="${(s.placeLang || "ja") === v ? "on" : ""}">${l}</button>`).join("")}</span></div>`;
   }
-  const allSettingsHtml = s => commonHtml(s) + `<div class="set-sec">이 앱</div>` + appHtml(s);
+  const allSettingsHtml = s => basicSettingsHtml(s, true) + mapSettingsHtml(s) + `<div class="set-sec">기타</div>` + appHtml(s);
   // 버튼을 누르면 저장 · 적용하고 rerender()로 다시 그린다 (상호 표기 · 지도 앱은 화면을 다시 연다 — 링크가 바뀐다)
-  function wireSettings(box, rerender) {
+  function wireSettings(box, rerender, inPop) {
     const s = readSettings();
     const set = (k, v, apply) => { s[k] = v; saveSettings(s); if (apply) applySettings(s); rerender(); };
     const reopen = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
-    box.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => set("theme", b.dataset.theme, true));
-    box.querySelectorAll("[data-fs]").forEach(b => b.onclick = () => set("fontScale", +b.dataset.fs, true));
+    box.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
+      const th = b.dataset.theme;
+      set("theme", th, true);
+      if (th === "custom" && inPop) toast("테마: 사용자 · 세 색은 전체 설정에서 고칩니다");
+      else toast("테마: " + themeNameOf(th));
+    });
+    box.querySelectorAll("[data-ct]").forEach(inp => inp.oninput = () => {
+      const ct = Object.assign({}, DEFAULT_CUSTOM_THEME, s.customTheme || {});
+      ct[inp.dataset.ct] = inp.value;
+      s.customTheme = ct; saveSettings(s); applySettings(s);
+    });
+    box.querySelectorAll("[data-ct]").forEach(inp => inp.onchange = () => rerender());
+    const fixBtn = box.querySelector("[data-ct-fix]");
+    if (fixBtn) fixBtn.onclick = () => {
+      const ct = Object.assign({}, DEFAULT_CUSTOM_THEME, s.customTheme || {});
+      const dark = isDarkHex(ct.bg);
+      ct.fg = dark ? "#f2f5f3" : "#141615";
+      if (contrastRatio(ct.bg, ct.accent) < 3) ct.accent = dark ? "#ffd400" : "#0d7a6b";
+      s.customTheme = ct; saveSettings(s); applySettings(s); rerender(); toast("대비를 기준에 맞췄습니다");
+    };
+    box.querySelectorAll("[data-fs-step]").forEach(b => b.onclick = () => {
+      const next = Math.max(0.7, Math.min(1.6, Math.round(((s.fontScale || 1) + parseFloat(b.dataset.fsStep)) * 10) / 10));
+      set("fontScale", next, true);
+    });
+    box.querySelectorAll("[data-fs-reset]").forEach(b => b.onclick = () => set("fontScale", 1, true));
     box.querySelectorAll("[data-font]").forEach(b => b.onclick = () => set("font", b.dataset.font, true));
+    box.querySelectorAll("[data-railside]").forEach(b => b.onclick = () => {
+      set("railSide", b.dataset.railside, true);
+      toast("레일 위치: " + (b.dataset.railside === "right" ? "오른쪽" : "왼쪽"));
+    });
     box.querySelectorAll("[data-accent]").forEach(b => b.onclick = () => set("accent", b.dataset.accent, true));
+    box.querySelectorAll("[data-mapsea]").forEach(b => b.onclick = () => set("mapSea", b.dataset.mapsea, true));
+    box.querySelectorAll("[data-csea]").forEach(inp => inp.oninput = () => {
+      const cs = Object.assign({}, DEFAULT_CUSTOM_SEA, s.customSea || {});
+      cs[inp.dataset.csea] = inp.value; s.customSea = cs; saveSettings(s); applySettings(s);
+    });
+    box.querySelectorAll("[data-mroad]").forEach(b => b.onclick = () => set("mapRoads", +b.dataset.mroad));
+    box.querySelectorAll("[data-mprefetch]").forEach(b => b.onclick = () => set("mapPrefetch", b.dataset.mprefetch));
+    box.querySelectorAll("[data-mdata]").forEach(b => b.onclick = async () => {
+      if (b.dataset.mdata === "refresh-jp") {
+        toast("일본 행정지도를 불러오는 중…");
+        if (window.TripMap && TripMap.ready) await TripMap.ready();
+        rerender(); toast("일본 행정지도 준비 완료");
+      } else if (b.dataset.mdata === "clear-cache") {
+        if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+        toast("저장된 지도 캐시를 비웠습니다");
+      }
+    });
+    box.querySelectorAll("[data-mlayout]").forEach(b => b.onclick = () => set("mapLayout", b.dataset.mlayout));
+    box.querySelectorAll("[data-mvorder]").forEach(b => b.onclick = () => set("mapVerticalOrder", b.dataset.mvorder));
+    box.querySelectorAll("[data-msplit]").forEach(b => b.onclick = () => set("mapSplitSide", b.dataset.msplit));
+    const mtb = box.querySelector("[data-mtitlebar]");
+    if (mtb) mtb.onchange = () => set("mapShowTitlebar", mtb.checked);
+    box.querySelectorAll("[data-mfs-step]").forEach(b => b.onclick = () => {
+      const next = Math.max(0.7, Math.min(1.6, Math.round(((s.mapFontScale || 1) + parseFloat(b.dataset.mfsStep)) * 10) / 10));
+      set("mapFontScale", next);
+    });
+    box.querySelectorAll("[data-mfs-reset]").forEach(b => b.onclick = () => set("mapFontScale", 1));
+    box.querySelectorAll("[data-yg]").forEach(inp => inp.onchange = () => set(inp.dataset.yg, inp.checked));
     box.querySelectorAll("[data-mapapp]").forEach(b => b.onclick = () => { set("mapApp", b.dataset.mapapp); if (!location.hash.startsWith("#/settings")) reopen(); });
     box.querySelectorAll("[data-dwell]").forEach(b => b.onclick = () => set("dwell", +b.dataset.dwell));
     box.querySelectorAll("[data-snap]").forEach(b => b.onclick = () => set("snapBack", +b.dataset.snap));
     box.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => { s.placeLang = b.dataset.pl; saveSettings(s); closeSettings(); rerender(); reopen(); });
+    const resetAll = box.querySelector("[data-reset-all]");
+    if (resetAll) resetAll.onclick = () => {
+      const def = { theme: "system", fontScale: 1, railSide: "right", mapSea: "sky", mapShowTitlebar: true, mapLayout: "auto", mapVerticalOrder: "map-first", mapSplitSide: "left", mapFontScale: 1, mapRoads: 1, mapPrefetch: "wifi", ygShowDow: true, ygShowMonthUnit: true, ygShowHolidays: true };
+      saveSettings(def); applySettings(def); rerender(); toast("설정을 기본값으로 되돌렸습니다");
+    };
     if (opts.onSettings) opts.onSettings(box);
   }
   function renderPop() {
     const pop = document.getElementById("settings-pop"), s = readSettings(), full = !opts.settingsPage;
-    pop.innerHTML = actsHtml()
+    pop.innerHTML = `<div class="pop-scroll">${actsHtml()}`
       + (full ? allSettingsHtml(s) + `<div class="muted" style="font-size:12px;margin-top:8px">${window.AppVersion} · ${window.SiteVersion}</div>`
         : `<div class="set-sec">이 화면</div><div class="pop-here">${headerExtra ? "" : `<p class="muted" style="font-size:13px;margin:2px 0 4px">이 화면에만 해당하는 설정은 없습니다</p>`}</div>`
-          + themeHtml(s) + `<a class="pop-more" href="#/settings">설정 페이지로 ${icon("chevron-right", "ic-14")}</a>`);
+          + themeHtml(s))
+      + `</div>`
+      + (full ? "" : `<a class="pop-more" href="#/settings">상세 설정으로 →</a>`);
     if (headerExtra && !full) { headerExtra.classList.add("pop-extra"); pop.querySelector(".pop-here").appendChild(headerExtra); }
     else if (headerExtra) { headerExtra.classList.add("pop-extra"); pop.querySelector(".pop-acts").after(headerExtra); }
-    wireSettings(pop, renderPop); wireActs(pop);
+    wireSettings(pop, renderPop, true); wireActs(pop);
     const more = pop.querySelector(".pop-more"); if (more) more.onclick = () => closeSettings();
   }
   function closeSettings() { const pop = document.getElementById("settings-pop"); if (pop) pop.classList.remove("open"); app && app.classList.remove("pop-open"); }
@@ -375,14 +585,47 @@ Object.assign(window.Shell, (function () {
     if (pop.classList.contains("open")) return closeSettings();
     renderPop(); pop.classList.add("open"); app.classList.add("pop-open");
   }
-  // 설정 페이지: 제목 줄 오른쪽 끝에 되돌아가기(들어오기 전 화면, 없으면 플랜 목록) · 모든 설정은 고르는 즉시 적용
+  // 전체 설정 페이지 (Common GUI settings-sections · no-dup-page-title · settings-back-undo-icon)
+  // 중복 <h1> 타이틀을 두지 않고(헤더에 제목 표시), 번호 없는 접기/펼치기 섹션(border 없음)으로 구성한다
   function settingsPage(el, backHref) {
+    setSettingsMode(true, backHref || "#/plans");
+    setPanel("설정", `<div class="info-nav">
+      <a class="nav-item" href="#/settings" data-jump="set-basic">기본세팅</a>
+      <a class="nav-item" href="#/settings" data-jump="set-map">지도세팅</a>
+      <a class="nav-item" href="#/settings" data-jump="set-sched">일정 · 잔디 세팅</a>
+      <a class="nav-item" href="#/settings" data-jump="set-etc">기타</a>
+    </div>`);
+    const pbody = app.querySelector(".panel-body");
+    if (pbody) pbody.querySelectorAll("[data-jump]").forEach(a => a.onclick = e => {
+      e.preventDefault();
+      const target = document.getElementById(a.dataset.jump);
+      if (target) { target.open = true; target.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    });
     const draw = () => {
-      el.innerHTML = `<div class="spread"><div><h1>설정</h1><p class="sub">이 기기(브라우저)에만 저장됩니다 · 고르는 즉시 적용</p></div>
-          <a class="icon-btn" href="${esc(backHref || "#/plans")}" title="돌아가기" aria-label="돌아가기">${icon("chevron-left")}</a></div>
-        <div class="card set-page">${allSettingsHtml(readSettings())}</div>
-        <p class="muted" style="font-size:12px">${window.AppVersion} · ${window.SiteVersion}</p>`;
-      wireSettings(el.querySelector(".set-page"), draw);
+      const s = readSettings();
+      el.innerHTML = `<div class="set-page">
+        <p class="sub" style="margin-bottom:14px">이 기기(브라우저)에만 저장됩니다 · 고르는 즉시 적용</p>
+        <details class="set-group" id="set-basic" open>
+          <summary>기본세팅</summary>
+          <div class="set-group-body">${basicSettingsHtml(s, false)}</div>
+        </details>
+        <details class="set-group" id="set-map" open>
+          <summary>지도세팅</summary>
+          <div class="set-group-body">${mapSettingsHtml(s)}</div>
+        </details>
+        <details class="set-group" id="set-sched" open>
+          <summary>일정 · 잔디 세팅</summary>
+          <div class="set-group-body">${scheduleYearSettingsHtml(s)}</div>
+        </details>
+        <details class="set-group" id="set-etc" open>
+          <summary>기타</summary>
+          <div class="set-group-body">${appHtml(s)}
+            <div class="row"><span>되돌리기</span><button type="button" class="btn sm" data-reset-all>설정 기본값으로</button></div>
+          </div>
+        </details>
+        <p class="muted" style="font-size:12px;margin-top:20px">${window.AppVersion} · ${window.SiteVersion}</p>
+      </div>`;
+      wireSettings(el.querySelector(".set-page"), draw, false);
     };
     draw();
   }
@@ -496,13 +739,20 @@ Object.assign(window.Shell, (function () {
   }
   function closeModal() { document.getElementById("modal")?.classList.remove("open"); }
 
-  // opts.corner: 오른쪽 위에 여러 줄로(\n 줄바꿈), opts.ms: 보이는 시간(기본 2.4초)
   function toast(msg, opts) {
     opts = opts || {};
+    clearTimeout(toastTimer);
+    if (opts.corner) {
+      const t = document.querySelector(".toast");
+      t.textContent = msg; t.classList.add("corner", "show");
+      toastTimer = setTimeout(() => t.classList.remove("show"), opts.ms || 2600);
+      return;
+    }
+    if (CG.showToast(app, msg, opts)) return;
     const t = document.querySelector(".toast");
-    t.textContent = msg; t.classList.toggle("corner", !!opts.corner); t.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), opts.ms || 2400);
+    t.textContent = msg; t.classList.remove("corner"); t.classList.add("show");
+    toastTimer = setTimeout(() => t.classList.remove("show"), opts.ms || 1600);
   }
 
-  return { mount, closeSettings, sheet, closeSheet, setShareInfo, setRail, setRailHref, setPlanRail, setHeaderExtra, setMapFix, settingsPage, setPrefetch, pinnedHome, clearHome, setTitle, setPanel, view, freshView, setTabs, refreshRailFoot, toast, modal, closeModal, copyText, ck };
+  return { mount, closeSettings, sheet, closeSheet, setShareInfo, setRail, setRailHref, setPlanRail, setHeaderExtra, setMapFix, setSettingsMode, settingsPage, infoPage, openPanel, setPrefetch, pinnedHome, clearHome, setTitle, setPanel, view, freshView, setTabs, refreshRailFoot, toast, modal, closeModal, copyText, ck };
 })());

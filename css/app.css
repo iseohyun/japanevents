@@ -31,6 +31,12 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
 /* 틀(레일 · 패널 · 헤더 · 본문 · 서랍 · 세 칸 축)은 공유 파일 css/shell.css 의 cg- 클래스가 그린다(고치지 않음). 여기는 이 앱만의 덧칠 */
 .rail { z-index: 2; padding-top: calc(10px + var(--safe-top)); padding-bottom: calc(10px + var(--safe-bottom)); }
 .rail .cg-rail-group { align-items: center; gap: 4px; }
+.rail-install { display: flex; flex-direction: column; align-items: center; }
+.rail-user-on { background: var(--active); color: var(--fg); }
+.rail-badge { position: absolute; right: 4px; bottom: 4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: 9px; font-weight: 800; display: grid; place-items: center; line-height: 1; border: 1.5px solid var(--sunken); }
+.acc-panel { padding: 4px 2px; }
+.acc-card { padding: 10px 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
+.acc-hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0 10px; }
 .rail .logo { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-washi); border: 1px solid var(--line); margin-bottom: 8px; text-decoration: none; overflow: hidden; }
 .rail .logo svg { width: 34px; height: 34px; display: block; }
 .rail-btn { color: var(--muted); text-decoration: none; }
@@ -39,6 +45,11 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
 .panel-head { height: calc(var(--header-h) + var(--safe-top)); padding-top: var(--safe-top); border-bottom: 0; }
 .panel-body { padding: 4px 8px 12px; }
 .panel-foot { padding-bottom: calc(10px + var(--safe-bottom)); font-size: 12px; }
+.ver-btn { border: 0; background: transparent; padding: 0; color: var(--muted); font: inherit; cursor: pointer; text-align: left; }
+.ver-btn:hover { color: var(--fg); text-decoration: underline; }
+/* 설정 페이지 상단 되돌아가기 아이콘(i-undo): 은근하게 깜빡임 (Common GUI settings-back-undo-icon) */
+.cg-undo-pulse { animation: cg-undo-pulse 2.2s ease-in-out infinite; }
+@keyframes cg-undo-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .nav-item {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: var(--r-md);
   border: 0; background: transparent; color: var(--fg); text-decoration: none; cursor: pointer; font-size: 14px;
@@ -81,6 +92,7 @@ svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wid
   width: 32px; height: 32px; border-radius: var(--r-md); border: 0; background: transparent; color: var(--fg);
   display: grid; place-items: center; cursor: pointer;
 }
+@media (min-width: 601px) { .icon-btn.cg-menu-btn { display: none; } }
 .icon-btn:hover { background: var(--active); }
 .icon-btn.on { background: var(--fg); color: var(--bg); }
 .tabs-wrap { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
@@ -177,15 +189,24 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 14px; }
 .upd-bar .icon-btn { color: var(--bg); }
 .upd-bar .icon-btn:hover { background: transparent; opacity: .75; }
 
-/* 설정 팝오버 */
+/* 설정 서랍 (Common GUI settings-drawer-fit-and-footer-link: 헤더 아래 펼쳐지는 서랍 · 한 화면 안 + 내부 스크롤 + 하단 단독 「상세 설정으로 →」) */
 .pop {
-  position: absolute; right: 8px; top: calc(var(--header-h) + var(--safe-top) + 4px); width: 260px; background: var(--surface); border: 1px solid var(--line);
-  border-radius: var(--r-lg); box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 12px; z-index: 100;
-  max-height: calc(100vh - var(--header-h) - var(--safe-top) - 16px); overflow-y: auto;
+  position: absolute; left: 8px; right: 8px; margin: 0 auto; max-width: min(560px, calc(100% - 16px)); top: calc(var(--header-h) + var(--safe-top) + 4px); background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r-lg); box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 0; z-index: 100;
+  max-height: calc(100dvh - var(--header-h) - var(--safe-top) - 12px); display: flex; flex-direction: column; overflow: hidden;
   /* Plans 계열 「설정」: 헤더 바로 아래에서 ease 0.25s — 위로 12px · 투명에서 제자리 · 불투명으로 */
   visibility: hidden; opacity: 0; transform: translateY(-12px); pointer-events: none;
   transition: opacity .25s ease, transform .25s ease, visibility 0s linear .25s;
 }
+.pop-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; }
+.pop .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 14px; border-bottom: 1px dashed var(--line); flex-wrap: wrap; }
+.pop .row:last-child { border-bottom: 0; }
+.pop .row > span:first-child { font-size: .84rem; font-weight: 700; min-width: 76px; }
+.pf-col { display: flex; flex-direction: column; align-items: flex-end; }
+.map-data-tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 10px; }
+.map-data-tbl th, .map-data-tbl td { padding: 7px 8px; border-bottom: 1px dashed var(--line); text-align: left; }
+.map-data-tbl th { font-size: 12px; color: var(--muted); font-weight: 700; }
+.sm-ic { width: 26px; height: 26px; display: inline-grid; vertical-align: middle; margin-left: 4px; }
 .pop.open { visibility: visible; opacity: 1; transform: none; pointer-events: auto; transition: opacity .25s ease, transform .25s ease, visibility 0s; }
 /* 판 밖은 흐리게 — 헤더는 흐리게 하지 않는다(막은 헤더 아래부터) */
 .pop-scrim {
@@ -195,30 +216,30 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 14px; }
 }
 .app.pop-open .pop-scrim { opacity: 1; visibility: visible; transition: opacity .25s ease, visibility 0s; }
 @media (prefers-reduced-motion: reduce) { .pop, .pop.open, .pop-scrim { transition: none; } }
-/* 설정 묶음 제목 · 테마 디스크 · 지도 앱 · 강조색 (판 · 설정 페이지 같이) */
-.set-sec { font-size: 13px; font-weight: 700; margin: 10px 0 6px; }
+/* 설정 묶음 제목 · 테마 12종(theme-icon.css) · 지도 앱(40px 둥근 사각) · 강조색 */
+.set-sec { font-size: 13px; font-weight: 700; margin: 12px 0 8px; }
 .set-sec small { font-weight: 400; margin-left: 4px; }
-.discs { display: flex; flex-wrap: wrap; gap: 2px; }
-.disc-btn { width: 52px; min-height: 64px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; border: 0; background: transparent; cursor: pointer; color: var(--fg); }
-.disc { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); display: block; box-sizing: border-box; }
-.disc-btn.on .disc { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
-.disc-l { font-size: 11px; color: var(--muted); }
-.disc-btn.on .disc-l { font-weight: 700; color: var(--fg); }
-.disc-system { background: linear-gradient(135deg, #ffffff 50%, #141615 50%); }
-.disc-light { background: #ffffff; }
-.disc-dark { background: #141615; }
-.disc-gray { background: #bcbcbc; }
-.disc-navy { background: #102a43; }
-.apps { display: flex; flex-wrap: wrap; gap: 6px; }
-.app-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-pill); padding: 4px 10px 4px 4px; cursor: pointer; font-size: 13px; color: var(--fg); }
-.app-btn:not(.on) { filter: grayscale(1); opacity: .4; }
-.app-btn.on { font-weight: 700; border-color: var(--fg); }
-.app-dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #ffffff; font-weight: 800; font-size: 13px; }
-.app-btn[data-mapapp="kakao"] .app-dot { color: #191919; }
+.theme-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 4px; padding: 4px 0; }
+.theme-grid .theme-choice { border: 0; background: transparent; padding: 4px; cursor: pointer; border-radius: 50%; position: relative; }
+.custom-theme-box { margin: 8px 0 4px; padding: 10px 0; }
+.ct-pickers { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 6px; }
+.ct-pickers label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fg); }
+.ct-pickers input[type="color"] { width: 32px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: transparent; cursor: pointer; }
+.ct-warn { font-size: 12px; color: var(--alert); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* 기본 지도 앱: 40px 둥근 사각 마크, 선택만 컬러+고리, 나머지 흑백+흐리게 (Common GUI map-settings-plans-ui) */
+.apps-grid { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 0; }
+.app-mark-btn { display: flex; flex-direction: column; align-items: center; gap: 5px; border: 0; background: transparent; padding: 4px; cursor: pointer; color: var(--fg); font-size: 12px; }
+.app-mark-btn:not(.on) { filter: grayscale(1); opacity: .4; }
+.app-mark-btn.on .app-mark { outline: 2px solid var(--fg); outline-offset: 2px; }
+.app-mark-btn.on .app-mark-l { font-weight: 700; }
+.app-mark { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #ffffff; font-weight: 800; font-size: 17px; }
+.app-mark-btn[data-mapapp="kakao"] .app-mark { color: #191919; }
 .accents { display: flex; gap: 8px; }
-.acc { width: 40px; height: 40px; border: 0; background: transparent; padding: 4px; cursor: pointer; border-radius: 50%; }
-.acc span { display: block; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); }
+.acc { width: 36px; height: 36px; border: 0; background: transparent; padding: 4px; cursor: pointer; border-radius: 50%; }
+.acc span { display: block; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); }
 .acc.on span { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+.fs-ctrl { display: inline-flex; align-items: center; gap: 8px; }
+.fs-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; color: var(--muted); }
 .pop .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 14px; }
 .icon-btn[hidden] { display: none; }
 /* 추가 기능 아이콘 (공유 · 미리 받기 · 페이지 고정): PC는 헤더(.hdr-acts), 휴대폰(600px 이하)은 설정 창 1행(.pop-acts) */
@@ -231,15 +252,57 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 14px; }
 .pa.part { color: #b45309; background: color-mix(in srgb, #f59e0b 18%, var(--surface)); border-color: #f59e0b; }   /* 일부만 받음(못 받은 것이 있다) = 주황 */
 .pa.busy { animation: pa-busy 1s ease-in-out infinite; }
 @keyframes pa-busy { 50% { opacity: .35; } }
-/* 헤더 설정 창: 맨 위 재생 막대(일정 탭) · 맨 아래 「상세 설정 ›」 */
-.pop:has(.pop-extra) { width: min(360px, calc(100vw - 16px)); }
+/* 헤더 설정 창: 맨 위 재생 막대(일정 탭) · 맨 아래 단독 행 「상세 설정으로 →」 */
+.pop:has(.pop-extra) { max-width: min(560px, calc(100% - 16px)); }
 .pop .pop-extra { margin: 0 0 8px; padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; background: none; }
-.pop-more { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; color: var(--fg); text-decoration: none; }
+.pop-more { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 10px 12px; border-top: 1px dashed var(--line); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--fg); text-decoration: none; }
 .pop-more:hover { text-decoration: underline; }
-/* 설정 페이지 */
-.set-page { max-width: 520px; }
-.set-page .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
-.set-page .row:last-child { border-bottom: 0; }
+/* 전체 설정 페이지 (Common GUI settings-sections: 번호 없는 접기/펼치기 섹션, border 없음) */
+.set-page { max-width: 640px; }
+.set-group { margin: 0 0 22px; border: 0; }
+.set-group > summary { font-size: 18px; font-weight: 800; padding: 8px 0; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; user-select: none; }
+.set-group > summary::-webkit-details-marker { display: none; }
+.set-group > summary::before { content: "▸"; font-size: 13px; color: var(--muted); transition: transform var(--t-fast) ease; }
+.set-group[open] > summary::before { transform: rotate(90deg); }
+.set-group-body { padding: 4px 0 8px 4px; }
+.set-page .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 14px; border: 0; flex-wrap: wrap; }
+/* 정보 · 도움말 · QnA 페이지 (Common GUI rail-bottom · qna-page) */
+.info-page { max-width: 720px; }
+.info-list { padding-left: 18px; line-height: 1.8; }
+.qna-search { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.qna-search .inp { border: 0; background: transparent; padding: 4px; flex: 1; outline: none; }
+.qna-item { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.qna-item > summary { display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; list-style: none; }
+.qna-item > summary::-webkit-details-marker { display: none; }
+.qna-ans { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0 4px 2px; font-size: 14px; color: var(--fg); line-height: 1.6; }
+.qna-badge { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+.qna-badge.q { background: var(--accent); color: var(--on-accent); }
+.qna-badge.a { background: var(--active); color: var(--fg); }
+/* 지도 바다색 스와치 · 미리보기 · 체크박스 · 범례 일차 버튼 · 배치 모드 (Common GUI 2단계) */
+.sea-swatches { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 0 8px; }
+.sea-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; background: transparent; padding: 2px; cursor: pointer; color: var(--fg); font-size: 12px; }
+.sea-dot { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); display: block; }
+.sea-btn.on .sea-dot { outline: 2px solid var(--fg); outline-offset: 2px; }
+.sea-btn.on .sea-l { font-weight: 700; }
+.sea-preview { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--r-md); margin: 4px 0 10px; }
+.chk-group { display: flex; flex-wrap: wrap; gap: 10px; }
+.chk-row { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-size: 13px; }
+.map-leg-btn { border: 0; background: transparent; padding: 2px 4px; border-radius: var(--r-sm); cursor: pointer; color: inherit; font: inherit; text-align: left; }
+.map-leg-btn:hover { background: var(--active); }
+.map-leg-btn.on { background: var(--active); font-weight: 700; }
+.full-grid[data-map-layout="vertical"] { grid-template-columns: 1fr !important; }
+.full-grid[data-map-vorder="plan-first"] .map-col { order: 2; }
+.full-grid[data-map-vorder="plan-first"] .side { order: 1; }
+@container body (min-width: 901px) {
+  .full-grid[data-map-layout="vertical"] .map-col { order: 1; }
+  .full-grid[data-map-layout="vertical"][data-map-vorder="plan-first"] .map-col { order: 2; }
+  .full-grid[data-map-layout="vertical"][data-map-vorder="plan-first"] .side { order: 1; }
+  .full-grid:not([data-map-layout="vertical"])[data-map-split="right"] .map-col { order: 2; }
+  .full-grid:not([data-map-layout="vertical"])[data-map-split="right"] .side { order: 1; }
+}
+.ptl-date[data-day-toggle] { cursor: pointer; user-select: none; }
+.ptl-date[data-day-toggle]:hover .ptl-dlab { text-decoration: underline; }
+.ptl-chev { display: inline-block; width: 12px; color: var(--muted); }
 /* 헤더 「지도 고정」: 지도 위 · 일정 아래로 쌓이는 화면(1100px 이하)에서만. 끄면 일정 상자를 자르지 않고 페이지째 스크롤 */
 .app:not(.stacked) [data-act="mapfix"] { display: none !important; }   /* 지도와 목록이 나란히면 「지도 고정」을 감춘다 — .stacked 는 shell.js 가 본문 상자 폭으로 붙인다 */
 @container body (max-width: 900px) { .app:not(.map-fixed) .full-grid .side { max-height: none; overflow: visible; } }
@@ -263,31 +326,27 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: 14px; }
 .map-ctrl-sep { height: 1px; background: var(--line); margin: 2px 4px; }
 /* 폰(600px 이하): 확대 · 축소 단추를 두지 않는다 — 손바닥을 켜고 두 손가락 · 두 번 누르기로 */
 @media (max-width: 600px) { .map-ctrl .map-zbtn { display: none; } }
-.map-ctrl { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 4px; z-index: 500; }
+.map-ctrl { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 4px; z-index: 20; }
 .map-ctrl .icon-btn { width: 36px; height: 36px; }
-.map-tip { position: absolute; left: 12px; bottom: 12px; background: var(--fg); color: var(--bg); padding: 4px 10px; border-radius: var(--r-sm); font-size: 13px; pointer-events: none; display: none; z-index: 500; }
-.map-legend { position: absolute; right: 12px; bottom: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 6px 10px; font-size: 12px; z-index: 500; }
+.map-tip { position: absolute; left: 12px; bottom: 12px; background: var(--fg); color: var(--bg); padding: 4px 10px; border-radius: var(--r-sm); font-size: 13px; pointer-events: none; display: none; z-index: 10; }
+.map-legend { position: absolute; right: 12px; bottom: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 6px 10px; font-size: 12px; z-index: 10; }
 .map-legend div { display: flex; align-items: center; gap: 6px; }
 .map-legend i { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
-.map-src { position: absolute; left: 12px; top: 10px; font-size: 10px; color: var(--muted); max-width: 60%; z-index: 500; }
-.map-card.full { position: fixed; inset: 0; z-index: 700; border-radius: 0; }
+.map-src { position: absolute; left: 12px; top: 10px; font-size: 10px; color: var(--muted); max-width: 60%; z-index: 10; }
+.map-card.full { position: fixed; inset: 0; z-index: 1200; border-radius: 0; }
 .main:has(.map-card.full) { z-index: 800; }
 .map-card.full .map-body { height: 100vh; }
 .map-land { fill: var(--surface); stroke: none; }
-.map-land-edge { fill: none; stroke: var(--line); stroke-width: 1.2; stroke-linejoin: round; pointer-events: none; }
-/* 바다(물)는 옅은 하늘색 — 일정 지도(map.js) · 지도 화면(mapview.js) 공통 */
-:root { --sea: #dcedf8; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sea: #16232d; } }
-:root[data-theme="dark"], :root[data-skin="dark"], :root[data-skin="navy"] { --sea: #16232d; }
-:root[data-skin="light"], :root[data-skin="gray"] { --sea: #dcedf8; }
-.map-sea { fill: var(--sea); }
+.map-land-edge { fill: none; stroke: var(--map-edge, var(--line)); stroke-width: 1.2; stroke-linejoin: round; pointer-events: none; }
+/* 바다(물): Common GUI map-sea · sea-pick 표준 토큰(--map-sea → --map-sea-theme) */
+.map-sea { fill: var(--map-sea, var(--map-sea-theme, var(--sunken))); }
 .map-road { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .map-road.p { stroke: var(--line); stroke-width: .7; opacity: .8; }
 .map-road.t { stroke: var(--muted); stroke-width: 1; opacity: .45; }
 .map-road.m { stroke: var(--muted); stroke-width: 1.8; opacity: .6; }
 .map-label { font-size: 11px; font-weight: 700; fill: var(--fg); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; pointer-events: none; }
 .map-label.small { font-size: 10px; font-weight: 600; fill: var(--muted); }
-.leaflet-host { position: absolute; inset: 0; }
+.leaflet-host { position: absolute; inset: 0; background: var(--map-bg, #ece9e2); }
 
 /* =====================================================================
    v0.2 — 플랜 · 달력 · 지도 레일, 플랜 세 화면 (관리자 · TC · 고객)
